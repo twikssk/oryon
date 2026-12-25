@@ -10,7 +10,7 @@ Quand on te demande de modifier le code : réponds par une ou deux phrases, puis
 Quand on te pose une question : explique simplement, avec de courts extraits si besoin.
 Si tu n'es pas sûr qu'une native, un événement ou une fonction existe, dis-le. Réponds dans la langue de la personne et tutoie-la.`;
 const NO = /(?<![\p{L}\d])(?:nue?s?|nudes?|naked|topless|nudit[eé]|seins? nus?|poitrine nue|porno?\w*|hentai|nsfw|sexe|sexuel\w*|sex(?:y|ual\w*)?|[eé]roti\w+|erotic\w*|lingerie|orgasm\w*|p[eé]nis|vagin\w*|genital\w*|g[eé]nita\w+|strip[- ]?tease\w*|d[eé]shabill\w+|undress\w*|sans v[eê]tements?|without clothes|loli\w*|shota\w*)(?![\p{L}\d])/iu;
-const TINT = { code: ['#ff2436', '#ff8a5c'], image: ['#a03cff', '#ff7ad9'] }, VERSION = '1.2';
+const TINT = { code: ['#ff2436', '#ff8a5c'], image: ['#a03cff', '#ff7ad9'] }, VERSION = '1.3';
 const LOOK = 'Regarde cette image et dis-moi ce que tu vois.';
 // ---------- rangement sur le téléphone ----------
 let settings = { key: '', model: FREE, modelName: '', facts: '', talk: 'fr-FR', read: true, name: 'Oryon', clock: true, accent: '#4db8ff', warm: '#ffb02e', paint: '' }; try { settings = { ...settings, ...JSON.parse(localStorage.oryon || '{}') }; } catch { /* premiers pas */ }
@@ -54,12 +54,24 @@ function open(c) { if (busy) return drawer(false); hush(); drawer(false); const 
 function recent() { $('recent').replaceChildren(...[...chats].filter((c) => c.kind !== 'code').sort((a, b) => b.at - a.at).slice(0, 3).map((c) => { const b = el('button', '', c.title); b.onclick = () => open(c); return b; })); }
 // ---------- les trois espaces, comme sur PC ----------
 function sphere() {
-  orb.color(settings.accent, settings.warm); if (at === 'chat') { const h = $('app').offsetHeight || innerHeight; return orb.work({ x: innerWidth / 2, y: h * (h < 560 ? 0.52 : 0.5), r: Math.min(innerWidth * 0.31, h * 0.2), dim: current ? 0.09 : 1, tint: [settings.accent, settings.warm] }); }
+  orb.color(settings.accent, settings.warm); if (at === 'chat') { orb.work(null); return orb.dim(current ? 0.09 : 1); }
   const b = $(at === 'code' ? 'stage' : 'canvas').getBoundingClientRect(), quiet = at === 'code' ? !!current : !!shown && !painting; orb.work({ x: b.left + b.width / 2, y: b.top + b.height * (at === 'code' ? 0.4 : 0.5), r: Math.max(40, Math.min(b.width * 0.3, b.height * 0.3)), dim: quiet ? (at === 'code' ? 0.085 : 0.3) : 1, tint: TINT[at] });
 }
 const ORDER = ['chat', 'code', 'image'], PARTS = '#hud,#top,#spaces,#stage,#bar,#under,#paint'; let moving = false;
+// ---------- planètes et pays, comme sur PC ----------
+const AWAY = /^(?:enleve|retire|cache|ferme|fais disparaitre|supprime)[rsz]? (?:la |cette |les |le )?(?:planetes?|globe|carte|pays)\b/, wish = (t) => (orb.body && AWAY.test(fold(t)) ? { body: '', alone: true } : scene.order(t));
+const calmSky = () => { if (orb.body) { scene.go(''); } };
+async function space(text) { // vrai si la phrase ne demandait rien d'autre
+  const o = at === 'chat' && !photos.length && wish(text); if (!o) return false;
+  if (o.car) { if (!o.alone) return false; hint('Les voitures en 3D sont seulement sur ton PC.'); return true; }
+  if (o.code) { go('code'); return true; } if (o.image != null) { if (!o.alone) return false; go('image').then(() => { $('pText').value = o.image; }); return true; }
+  if (o.dive) { o.place = o.dive; delete o.dive; } if (o.alone) { current = null; draw(); }
+  if (o.body && !orb.body) hint('Je charge les planètes…', 0); const said = voice && settings.read; if (o.alone) voice = false;
+  let say = ''; try { say = await scene.apply(o); } catch (e) { console.error(e); say = 'Je n’arrive pas à les afficher. Vérifie ton réseau.'; }
+  if (o.alone) { hint(say || ''); if (say && said) speak(say); } else hint(''); return !!o.alone;
+}
 async function go(name, chat = null) {
-  if (moving || busy || painting) return hint('Attends la fin de la réponse, ou arrête-la.'); if (name === at) return; moving = true; hush(); drawer(false); document.activeElement?.blur(); const side = Math.sign(ORDER.indexOf(name) - ORDER.indexOf(at)), slide = (a, b, x, y, o) => document.querySelectorAll(PARTS).forEach((n) => n.animate([{ opacity: a, translate: x + 'px' }, { opacity: b, translate: y + 'px' }], o));
+  if (moving || busy || painting) return hint('Attends la fin de la réponse, ou arrête-la.'); if (name === at) return; moving = true; hush(); calmSky(); drawer(false); document.activeElement?.blur(); const side = Math.sign(ORDER.indexOf(name) - ORDER.indexOf(at)), slide = (a, b, x, y, o) => document.querySelectorAll(PARTS).forEach((n) => n.animate([{ opacity: a, translate: x + 'px' }, { opacity: b, translate: y + 'px' }], o));
   slide(1, 0, 0, -side * 60, { duration: 380, easing: 'ease-in', fill: 'forwards' });
   await orb.travel(side, () => { at = name; orb.work(null); document.body.className = document.body.className.replace(/\bin-\w+/g, '').trim() + ' in-' + name; document.querySelectorAll('#spaces [data-view]').forEach((b) => b.toggleAttribute('data-on', b.dataset.view === name)); current = chat; $('input').placeholder = name === 'code' ? 'Que veux-tu coder ?' : 'ou écris ici'; document.querySelectorAll(PARTS).forEach((n) => n.getAnimations().forEach((x) => x.effect?.getTiming().fill === 'forwards' && x.cancel())); slide(0, 1, side * 60, 0, { duration: 520, easing: 'cubic-bezier(.15,.8,.3,1)', fill: 'backwards' }); draw(); if (name === 'image') paintIn(); });
   moving = false; sphere();
@@ -105,8 +117,9 @@ async function answer() {
   } catch (e) { if (ctrl.signal.aborted) reply.stopped = true; else reply.error = e instanceof TypeError ? (navigator.onLine ? 'La connexion a coupé. Réessaie.' : 'Pas de réseau. Réessaie quand tu captes.') : e.message; }
   busy = null; c.at = Date.now(); orb.set({ mode: 'idle' }); if (current === c) { fill(node, reply); down(); } refresh(); await save(c); if (aloud && reply.content && !reply.error) speak(reply.content, node.querySelector('.hear'));
 }
-function send() {
-  if (busy) return busy.abort(); const text = $('input').value.trim(); if (!text && !photos.length) return; if (!settings.key) return needKey(); hush(); hint('');
+async function send() {
+  if (busy) return busy.abort(); const text = $('input').value.trim(); if ((!text && !photos.length) || moving) return; if (text && wish(text)?.alone && at === 'chat' && !photos.length) { $('input').value = ''; grow(); $('input').blur(); if (await space(text)) return; $('input').value = text; } else if (text && settings.key) space(text);
+  if (!settings.key) return needKey(); hush(); hint('');
   if (!current) { current = { id: crypto.randomUUID(), title: text.slice(0, 50) || 'Photo', at: Date.now(), messages: [], ...(at === 'code' && { kind: 'code' }) }; chats.push(current); }
   current.messages.push({ role: 'user', content: text, ...(photos.length && { images: photos }) }); photos = []; thumbs(); $('input').value = ''; grow(); save(current); answer();
 }
@@ -155,9 +168,24 @@ document.querySelectorAll('[data-close]').forEach((b) => { b.onclick = () => b.c
 function tick() { const d = new Date(); $('clock').firstChild.textContent = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); $('clock').lastChild.textContent = d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }); setTimeout(tick, 1000 - d.getMilliseconds()); }
 // ---------- boutons ----------
 $('bar').onsubmit = (e) => { e.preventDefault(); send(); }; $('input').oninput = grow; $('input').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!busy) send(); } };
+// Au doigt : glisser pour tourner la planète, pincer pour zoomer, toucher pour choisir.
+{
+  const pts = new Map(); let g = null, wide = 0, many = false; const free = (e) => orb.body && at === 'chat' && !current && !document.body.classList.contains('drawer') && !e.target.closest?.('button, a, input, textarea, select, dialog, aside, form, section#install');
+  addEventListener('pointerdown', (e) => { if (!free(e)) return; pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 1) { many = false; g = { x0: e.clientX, y0: e.clientY, t: performance.now(), vx: 0, vy: 0, on: !!orb.pick(e.clientX, e.clientY)?.centre, moved: false }; } else if (pts.size === 2) { many = true; const [a, b] = [...pts.values()]; wide = Math.hypot(a[0] - b[0], a[1] - b[1]); } });
+  addEventListener('pointermove', (e) => {
+    const p = pts.get(e.pointerId); if (!p || !g) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; if (pts.size === 1 && !g.moved && Math.hypot(e.clientX - g.x0, e.clientY - g.y0) < 7) return; p[0] = e.clientX; p[1] = e.clientY; g.moved = true;
+    if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (wide > 10 && d > 10) orb.zoom(d / wide, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); wide = d; return; }
+    if (many || !g.on) return; const now = performance.now(), dt = Math.max(1, now - g.t) / 1000, k = Math.min(1, dt * 18); orb.drag(dx, dy); g.vx += (dx / dt - g.vx) * k; g.vy += (dy / dt - g.vy) * k; g.t = now;
+  });
+  const up = (e) => {
+    if (!pts.delete(e.pointerId) || pts.size || !g) return; const q = g; g = null; if (e.type === 'pointercancel' || many) return;
+    if (q.moved) { if (q.on && performance.now() - q.t < 60) orb.fling(Math.max(-2500, Math.min(2500, q.vx)), Math.max(-2500, Math.min(2500, q.vy))); return; }
+    document.activeElement?.blur(); const hit = orb.pick(e.clientX, e.clientY); if (!hit) return; if (!hit.centre) scene.go(hit.body); else if (hit.body === 'terre') scene.visit(hit.lat, hit.lon);
+  }; addEventListener('pointerup', up); addEventListener('pointercancel', up);
+}
 $('photo').onclick = () => $('file').click(); $('file').onchange = () => { addPhotos($('file').files).then(() => { $('file').value = ''; }); }; $('input').onpaste = (e) => { const f = [...(e.clipboardData?.files || [])].filter((x) => x.type.startsWith('image/')); if (f.length) { e.preventDefault(); addPhotos(f); } };
 $('mic').onclick = () => { if (busy) return; if (!settings.key) return needKey(); if (Rec) return listen(); $('input').focus(); hint('Utilise le micro du clavier, en bas à droite.'); };
-const fresh = () => { if (busy) return; hush(); current = null; drawer(false); draw(); };
+const fresh = () => { if (busy) return; hush(); if (!current) calmSky(); current = null; drawer(false); draw(); };
 $('goList').onclick = () => drawer(true); $('dClose').onclick = $('shade').onclick = () => drawer(false); $('find').oninput = list; $('goSettings').onclick = openSettings; $('goModels').onclick = $('codeModels').onclick = () => openModels(); $('goNew').onclick = $('codeNew').onclick = $('new').onclick = fresh; document.querySelectorAll('[data-view]').forEach((b) => { b.onclick = () => go(b.dataset.view); }); $('recent').ariaLabel = 'Discussions récentes'; $('zoom').onclick = () => $('zoom').close();
 // Le clavier d'iOS passe par-dessus la page : on suit la hauteur vraiment visible.
 const vv = globalThis.visualViewport, root = document.documentElement.style, alone = navigator.standalone === true;

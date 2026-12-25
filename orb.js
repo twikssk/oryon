@@ -259,7 +259,7 @@ void main(){
   }
   function use({ p, u }, W, H, unit) {
     gl.useProgram(p); const [, wave, glow, spark, , , hot] = cur;
-    gl.uniform2f(u.size, W, H); job ? gl.uniform2f(u.mid, spot.x * ratio + aside * W, H - spot.y * ratio) : gl.uniform2f(u.mid, W / 2 + aside * W, H * 0.555); gl.uniform1f(u.R, unit); gl.uniform1f(u.T, t); gl.uniform1f(u.spin, spin); gl.uniform1f(u.lv, lv);
+    gl.uniform2f(u.size, W, H); job ? gl.uniform2f(u.mid, spot.x * ratio + aside * W, H - spot.y * ratio) : gl.uniform2f(u.mid, W / 2 + aside * W, H * 0.5); gl.uniform1f(u.R, unit); gl.uniform1f(u.T, t); gl.uniform1f(u.spin, spin); gl.uniform1f(u.lv, lv);
     gl.uniform1f(u.wave, wave); gl.uniform1f(u.glow, glow); gl.uniform1f(u.spark, spark); gl.uniform1f(u.hot, hot); gl.uniform3fv(u.cool, aura[0]); gl.uniform3fv(u.warm, aura[1]);
   }
   function soften(from, a, b, w, h, spread) {
@@ -317,7 +317,7 @@ void main(){
     const w = W / ratio, h = H / ratio, taken = [];
     for (const m of marks) { // les plus importantes d'abord : une étiquette qui en recouvrirait une autre est cachée, son point reste
       const [px, py, gz] = project(m.y, m.x, T), x = px / ratio, y = h - py / ratio;
-      const seen = gz > 0.15 && x > 8 && x < w - 8 && y > 44 && y < h - 118 && !(y < 130 && x < 250) && !(y < 90 && x > w - 460); m.node.style.display = seen ? '' : 'none'; m.sx = seen ? x : null; m.sy = y; if (!seen) continue;
+      const seen = gz > 0.15 && x > 8 && x < w - 8 && y > 44 && y < h - 118 && !(y < 130 && x < 250) && !(y < 90 && x > w - 460) && !(x > w - 52 && y < 330); m.node.style.display = seen ? '' : 'none'; m.sx = seen ? x : null; m.sy = y; if (!seen) continue;
       const spot = (left) => [left ? x - m.w : x, y - m.h / 2 + 2, left ? x : x + m.w, y + m.h / 2 - 2], ok = (b) => b[0] > 4 && b[2] < w - 4 && !taken.some((t) => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1]);
       const side = !!m.left, left = ok(spot(side)) ? side : ok(spot(!side)) ? !side : side, box = spot(left), free = ok(box); m.left = left; // à droite du point, sinon à gauche
       m.node.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; m.node.classList.toggle('left', left); m.node.classList.toggle('mute', !free); m.hid = !free;
@@ -363,7 +363,7 @@ void main(){
   }
   const tintOf = (c) => rgb(TINTS[c] || cars.COLORS[c] || (c?.[0] === '#' ? c : '#86a3c4')).map((v, i, a) => v / Math.max(...a) * 0.95);
   const onCar = () => ride.car && ride.car === ride.next && ride.show > 0.7;
-  function garage(W, H, unit) { return shop.draw(ride.car, W, H, { yaw: ride.yaw, pitch: ride.pitch, size: unit * 4.1 / Math.max(ride.car.c.L, 4.1) * ride.size, cx: W / 2 + aside * W, cy: H * 0.555, show: ride.show, door: ride.door, wheel: ride.wheel, glow: aura[0], power: 1 + lv * 1.2, t }); }
+  function garage(W, H, unit) { return shop.draw(ride.car, W, H, { yaw: ride.yaw, pitch: ride.pitch, size: unit * 4.1 / Math.max(ride.car.c.L, 4.1) * ride.size, cx: W / 2 + aside * W, cy: H * 0.5, show: ride.show, door: ride.door, wheel: ride.wheel, glow: aura[0], power: 1 + lv * 1.2, t }); }
   // ---------- à la main ----------
   // Prendre l'astre : déplacements en pixels. Le point attrapé suit la souris, même de très près.
   function push(dx, dy) {
@@ -386,7 +386,7 @@ void main(){
   api.mark = (x, y) => { if (tagOf < 0.5) return null; for (const m of marks) if (!m.title && m.sx != null && Math.abs(y - m.sy) < 11 && (m.left ? x > m.sx - m.w && x < m.sx + 9 : x > m.sx - 9 && x < m.sx + (m.hid ? 9 : m.w))) return m; return null; };
   // Ce qu'il y a sous la souris : { body } pour une planète autour, { lat, lon, centre } sur l'astre du milieu
   api.pick = (x, y) => {
-    if (onCar()) { const u = Math.min(cv.width * 0.17, cv.height * 0.205) * ride.size; return Math.hypot((x * ratio - cv.width / 2) / (u * 1.9), (cv.height - y * ratio - cv.height * 0.555) / (u * 0.95)) < 1 ? { centre: true, body: 'voiture' } : null; }
+    if (onCar()) { const u = Math.min(cv.width * 0.17, cv.height * 0.205) * ride.size; return Math.hypot((x * ratio - cv.width / 2) / (u * 1.9), (cv.height - y * ratio - cv.height * 0.5) / (u * 0.95)) < 1 ? { centre: true, body: 'voiture' } : null; }
     if (!ready()) return null; const px = x * ratio, py = cv.height - y * ratio;
     for (const n of [...NAMES].sort((a, b) => BODIES[b].z - BODIES[a].z)) {
       const b = BODIES[n]; if (!(b.R > 1)) continue; const dx = px - b.x, dy = py - b.y, r = Math.hypot(dx, dy);
@@ -468,7 +468,7 @@ void main(){
     }
   }
   function solar(W, H, unit) {
-    const cx = W / 2 + aside * W, cy = H * 0.555, show = ease(sys), wide = Math.min(3.15, W * 0.465 / unit), roll = 0.10, FLAT = 0.43;
+    const cx = W / 2 + aside * W, cy = H * 0.5, show = ease(sys), wide = W < H ? 2.35 : Math.min(3.15, W * 0.465 / unit), roll = 0.10, FLAT = W < H ? 0.9 : 0.43;
     const orbit = (b) => { const r = unit * mix(1.62, wide, b.rank / 7) * mix(0.25, 1, show) * (1 + cam.near * 0.9); return [r, r * FLAT]; };
     const items = [];
     for (const n of NAMES) {
@@ -526,7 +526,7 @@ void main(){
     if (ride.car || ride.next) drive(dt); const tinted = ride.spec && tintOf(ride.spec.color || ride.spec.tint);
     const paint = job ? job.tint : tinted ? [tinted, tinted.map((v) => v + (1 - v) * 0.55)] : sysTo && focus ? SHADES[focus] : [cool, warm]; aura = aura.map((c, i) => c.map((v, j) => v + (paint[i][j] - v) * Math.min(1, dt * 2.2)));
     t += dt * (0.6 + cur[0] * 0.5); spin += dt * cur[0];
-    const unit = (job ? spot.r * ratio : Math.min(W * 0.17, H * 0.205)) * (1 + lv * 0.05), showing = job ? 0 : 1; // les planètes et les voitures attendent dans l'autre vue
+    const unit = (job ? spot.r * ratio : Math.min(W * (W < H ? mix(0.31, 0.235, ease(sys)) : 0.17), H * 0.205)) * (1 + lv * 0.05), showing = job ? 0 : 1; // les planètes et les voitures attendent dans l'autre vue
     const parked = showing && ride.car && ride.show > 0 && dim > 0.02 && garage(W, H, unit); if (parked) gl.bindVertexArray(home); const gone = showing * Math.max(ease(sys), ease(ride.show));
     fit(scene, W, H); into(scene); gl.disable(gl.BLEND); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
     if (dim > 0.02) {
@@ -551,7 +551,7 @@ void main(){
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);     const n = Math.min(1600, Math.round(w * h / 850));
     for (const [sky, kind, count] of [[trails, gl.LINES, n * 2], [stars, gl.POINTS, n]]) {
       if (sky === trails && speed < 0.05 && !gust) continue;
-      use(sky, W, H, showing && cam.near > 0.01 ? Math.max(unit, BODIES[held].R) : unit * (1 + 0.75 * showing * ride.show * Math.max(1, ride.size))); { const f = job ? [spot.x * ratio + aside * W, H - spot.y * ratio] : [W / 2 + aside * W, H * 0.555]; gl.uniform2f(sky.u.ball, ...f); gl.uniform2f(sky.u.mid, W / 2, H * 0.555); gl.uniform1f(sky.u.slid, slid); gl.uniform1f(sky.u.gust, gust); } gl.uniform3fv(sky.u.cool, job ? job.tint[0] : cool); gl.uniform3fv(sky.u.warm, job ? job.tint[1] : warm); gl.uniform1f(sky.u.px, ratio); gl.uniform1f(sky.u.dim, dim); gl.uniform1f(sky.u.fly, fly); gl.uniform1f(sky.u.trail, speed * 0.9); gl.drawArrays(kind, 0, count);
+      use(sky, W, H, showing && cam.near > 0.01 ? Math.max(unit, BODIES[held].R) : unit * (1 + 0.75 * showing * ride.show * Math.max(1, ride.size))); { const f = job ? [spot.x * ratio + aside * W, H - spot.y * ratio] : [W / 2 + aside * W, H * 0.5]; gl.uniform2f(sky.u.ball, ...f); gl.uniform2f(sky.u.mid, W / 2, H * 0.5); gl.uniform1f(sky.u.slid, slid); gl.uniform1f(sky.u.gust, gust); } gl.uniform3fv(sky.u.cool, job ? job.tint[0] : cool); gl.uniform3fv(sky.u.warm, job ? job.tint[1] : warm); gl.uniform1f(sky.u.px, ratio); gl.uniform1f(sky.u.dim, dim); gl.uniform1f(sky.u.fly, fly); gl.uniform1f(sky.u.trail, speed * 0.9); gl.drawArrays(kind, 0, count);
     }
     gl.disable(gl.BLEND);
   }
