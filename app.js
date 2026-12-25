@@ -10,7 +10,7 @@ Quand on te demande de modifier le code : réponds par une ou deux phrases, puis
 Quand on te pose une question : explique simplement, avec de courts extraits si besoin.
 Si tu n'es pas sûr qu'une native, un événement ou une fonction existe, dis-le. Réponds dans la langue de la personne et tutoie-la.`;
 const NO = /(?<![\p{L}\d])(?:nue?s?|nudes?|naked|topless|nudit[eé]|seins? nus?|poitrine nue|porno?\w*|hentai|nsfw|sexe|sexuel\w*|sex(?:y|ual\w*)?|[eé]roti\w+|erotic\w*|lingerie|orgasm\w*|p[eé]nis|vagin\w*|genital\w*|g[eé]nita\w+|strip[- ]?tease\w*|d[eé]shabill\w+|undress\w*|sans v[eê]tements?|without clothes|loli\w*|shota\w*)(?![\p{L}\d])/iu;
-const TINT = { code: ['#ff2436', '#ff8a5c'], image: ['#a03cff', '#ff7ad9'] }, VERSION = '1.3.1';
+const TINT = { code: ['#ff2436', '#ff8a5c'], image: ['#a03cff', '#ff7ad9'] }, VERSION = '1.3.2';
 const LOOK = 'Regarde cette image et dis-moi ce que tu vois.';
 // ---------- rangement sur le téléphone ----------
 let settings = { key: '', model: FREE, modelName: '', facts: '', talk: 'fr-FR', read: true, name: 'Oryon', clock: true, accent: '#4db8ff', warm: '#ffb02e', paint: '' }; try { settings = { ...settings, ...JSON.parse(localStorage.oryon || '{}') }; } catch { /* premiers pas */ }
@@ -36,7 +36,7 @@ function bubble(m) {
   const n = el('div', 'user'); if (m.images) { const p = el('div', 'pics'); for (const u of m.images) { const i = el('img'); i.src = u; i.alt = 'Photo envoyée'; i.onclick = () => { $('zoomImg').src = u; $('zoom').showModal(); }; p.append(i); } n.append(p); } if (m.content) n.append(el('div', 'txt', m.content)); return n;
 }
 const down = () => { const b = $('messages'); b.scrollTop = b.scrollHeight; };
-function draw() { document.body.classList.toggle('reading', !!current); $('messages').replaceChildren(...(current?.messages || []).map(bubble)); sphere(); recent(); down(); refresh(); }
+function draw() { document.body.classList.toggle('reading', !!current); $('messages').replaceChildren(...(current?.messages || []).map(bubble)); sphere(); down(); refresh(); }
 function refresh() { $('send').disabled = !busy && !$('input').value.trim() && !photos.length; $('send').ariaLabel = busy ? 'Arrêter' : 'Envoyer'; $('send').firstElementChild.replaceWith(icon(busy ? 'stop' : 'send')); }
 function grow() { const i = $('input'); i.style.height = 'auto'; i.style.height = Math.min(i.scrollHeight, innerHeight * 0.3) + 'px'; refresh(); }
 const fold = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -51,7 +51,6 @@ function list() {
 }
 const clockOf = (at) => { const d = new Date(at), today = new Date().toDateString() === d.toDateString(); return today ? d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }); };
 function open(c) { if (busy) return drawer(false); hush(); drawer(false); const v = c.kind === 'code' ? 'code' : 'chat'; if (v !== at) return go(v, c); current = c; draw(); }
-function recent() { $('recent').replaceChildren(...[...chats].filter((c) => c.kind !== 'code').sort((a, b) => b.at - a.at).slice(0, 3).map((c) => { const b = el('button', '', c.title); b.onclick = () => open(c); return b; })); }
 // ---------- les trois espaces, comme sur PC ----------
 function sphere() {
   orb.color(settings.accent, settings.warm); if (at === 'chat') { orb.work(null); return orb.dim(current ? 0.09 : 1); }
@@ -189,7 +188,7 @@ document.addEventListener('touchmove', (e) => { if (e.touches.length > 1 && e.ca
 $('photo').onclick = () => $('file').click(); $('file').onchange = () => { addPhotos($('file').files).then(() => { $('file').value = ''; }); }; $('input').onpaste = (e) => { const f = [...(e.clipboardData?.files || [])].filter((x) => x.type.startsWith('image/')); if (f.length) { e.preventDefault(); addPhotos(f); } };
 $('mic').onclick = () => { if (busy) return; if (!settings.key) return needKey(); if (Rec) return listen(); $('input').focus(); hint('Utilise le micro du clavier, en bas à droite.'); };
 const fresh = () => { if (busy) return; hush(); if (!current) calmSky(); current = null; drawer(false); draw(); };
-$('goList').onclick = () => drawer(true); $('dClose').onclick = $('shade').onclick = () => drawer(false); $('find').oninput = list; $('goSettings').onclick = openSettings; $('goModels').onclick = $('codeModels').onclick = () => openModels(); $('goNew').onclick = $('codeNew').onclick = $('new').onclick = fresh; document.querySelectorAll('[data-view]').forEach((b) => { b.onclick = () => go(b.dataset.view); }); $('recent').ariaLabel = 'Discussions récentes'; $('zoom').onclick = () => $('zoom').close();
+$('goList').onclick = () => drawer(true); $('dClose').onclick = $('shade').onclick = () => drawer(false); $('find').oninput = list; $('goSettings').onclick = openSettings; $('goModels').onclick = $('codeModels').onclick = () => openModels(); $('goNew').onclick = $('codeNew').onclick = $('new').onclick = fresh; document.querySelectorAll('[data-view]').forEach((b) => { b.onclick = () => go(b.dataset.view); }); $('zoom').onclick = () => $('zoom').close();
 // Le clavier d'iOS passe par-dessus la page : on suit la hauteur vraiment visible.
 const vv = globalThis.visualViewport, root = document.documentElement.style, alone = navigator.standalone === true;
 // Installée, iOS n'affiche rien dans une bande tout en bas (de la hauteur de la barre d'état). On reste donc dans la partie visible, et cette bande sert déjà de marge.
