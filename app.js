@@ -10,7 +10,7 @@ Quand on te demande de modifier le code : réponds par une ou deux phrases, puis
 Quand on te pose une question : explique simplement, avec de courts extraits si besoin.
 Si tu n'es pas sûr qu'une native, un événement ou une fonction existe, dis-le. Réponds dans la langue de la personne et tutoie-la.`;
 const NO = /(?<![\p{L}\d])(?:nue?s?|nudes?|naked|topless|nudit[eé]|seins? nus?|poitrine nue|porno?\w*|hentai|nsfw|sexe|sexuel\w*|sex(?:y|ual\w*)?|[eé]roti\w+|erotic\w*|lingerie|orgasm\w*|p[eé]nis|vagin\w*|genital\w*|g[eé]nita\w+|strip[- ]?tease\w*|d[eé]shabill\w+|undress\w*|sans v[eê]tements?|without clothes|loli\w*|shota\w*)(?![\p{L}\d])/iu;
-const TINT = { code: ['#ff2436', '#ff8a5c'], image: ['#a03cff', '#ff7ad9'] }, VERSION = '1.3.2';
+const TINT = { code: ['#ff2436', '#ff8a5c'], image: ['#a03cff', '#ff7ad9'] }, VERSION = '1.4';
 const LOOK = 'Regarde cette image et dis-moi ce que tu vois.';
 // ---------- rangement sur le téléphone ----------
 let settings = { key: '', model: FREE, modelName: '', facts: '', talk: 'fr-FR', read: true, name: 'Oryon', clock: true, accent: '#4db8ff', warm: '#ffb02e', paint: '' }; try { settings = { ...settings, ...JSON.parse(localStorage.oryon || '{}') }; } catch { /* premiers pas */ }
@@ -40,14 +40,39 @@ function draw() { document.body.classList.toggle('reading', !!current); $('messa
 function refresh() { $('send').disabled = !busy && !$('input').value.trim() && !photos.length; $('send').ariaLabel = busy ? 'Arrêter' : 'Envoyer'; $('send').firstElementChild.replaceWith(icon(busy ? 'stop' : 'send')); }
 function grow() { const i = $('input'); i.style.height = 'auto'; i.style.height = Math.min(i.scrollHeight, innerHeight * 0.3) + 'px'; refresh(); }
 const fold = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const plain = (t) => t.replace(/```[^\n]*\n?[\s\S]*?(?:```|$)/g, ' (code) ').replace(/[*_`|~#>]+/g, '').replace(/\s+/g, ' ').trim();
+// Titre parlant : le premier message qui dit vraiment quelque chose, sauf si tu l'as renommée
+function titleOf(c) {
+  const mine = c.messages.filter((m) => m.role === 'user'), first = mine[0]?.content || ''; if (c.named || (first && c.title !== first.slice(0, 50))) return c.title;
+  const good = mine.find((m) => (m.content.match(/\p{L}+/gu) || []).length >= 3 && m.content.replace(/\P{L}/gu, '').length >= 10)?.content || first, t = plain(good).slice(0, 60) || (mine.some((m) => m.images) ? 'Photo' : c.title); return t.charAt(0).toUpperCase() + t.slice(1);
+}
+const SVG = { bubble: '<path d="M12 4c5 0 9 3.300 9 7.500S17 19 12 19c-1.100 0-2.200-.2-3.200-.5L4 20.500l1.300-3.700C3.900 15.400 3 13.500 3 11.500 3 7.300 7 4 12 4z"/>', code: '<path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.800 4.500l-3.600 15"/>', image: '<rect x="3" y="4.500" width="18" height="15" rx="3"/><circle cx="8.500" cy="9.800" r="1.600"/><path d="m3.500 17 5-4.500 3.500 3 4-4.500 5 5"/>', pin: '<path d="M9 3.500h6l-.8 6 3.300 3.500v2h-11v-2l3.300-3.500zM12 15v6"/>', pen: '<path d="M4 20l1-4.500L16 4.500l3.500 3.500L8.500 19zM13.500 7l3.500 3.500"/>', bin: '<path d="M4 7h16M9.500 7V4.500h5V7M6.500 7l.8 12.500h9.400L17.500 7M10 11v5M14 11v5"/>', check: '<path d="m5 12.500 4.500 4.500L19 7.500"/>' };
+const pict = (n, tag = 'span', label = '') => { const b = el(tag, 'pict ' + n); b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${SVG[n]}</svg>`; if (label) b.ariaLabel = b.title = label; return b; };
+// ---------- panneau des discussions ----------
+let trash = [], picked = null, opened = null, undoT = 0;
+function bar() {
+  const n = picked?.size; $('dBar').hidden = !picked && !trash.length; $('dBar').className = picked ? 'pick' : ''; $('dPick').textContent = picked ? 'Terminé' : 'Sélectionner'; $('dPick').hidden = chats.length < 2 && !picked; $('dCount').textContent = chats.length || '';
+  if (picked) { $('dBarText').textContent = n ? `${n} choisie${n > 1 ? 's' : ''}` : 'Coche les discussions à supprimer'; $('dBarGo').textContent = 'Supprimer'; $('dBarGo').disabled = !n; } else if (trash.length) { $('dBarText').textContent = trash.length > 1 ? `${trash.length} discussions supprimées` : 'Discussion supprimée'; $('dBarGo').textContent = 'Annuler'; $('dBarGo').disabled = false; }
+}
+function empty() { clearTimeout(undoT); const l = trash; trash = []; if (l.length) store('readwrite', (s) => { for (const c of l) s.delete(c.id); }).catch(console.error); bar(); }
+function toss(l) { l = l.filter((c) => !(busy && c === current)); if (!l.length) return; empty(); trash = l; opened = null; chats = chats.filter((c) => !l.includes(c)); if (l.includes(current)) { current = null; draw(); } list(); undoT = setTimeout(empty, 8000); }
+function rename(c, row) {
+  const box = el('input', 'rename'), was = titleOf(c); let over = false; box.value = was; box.maxLength = 80; box.ariaLabel = 'Nouveau nom'; const end = (keepIt) => { if (over) return; over = true; const n = box.value.trim(); if (keepIt && n && n !== was) { c.title = n; c.named = true; save(c); } opened = null; list(); };
+  box.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) end(true); else if (e.key === 'Escape') end(false); }; box.onblur = () => end(true); row.replaceChildren(box); box.focus(); box.select();
+}
 function list() {
   const q = fold($('find').value.trim()), days = (at) => Math.round((new Date().setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / 864e5), out = []; let g = '';
-  for (const c of [...chats].sort((a, b) => b.at - a.at)) {
-    if (q && !fold(c.title + ' ' + c.messages.map((m) => m.content).join(' ')).includes(q)) continue; const d = days(c.at), n = d <= 0 ? 'Aujourd’hui' : d === 1 ? 'Hier' : d < 7 ? '7 derniers jours' : d < 30 ? '30 derniers jours' : 'Plus ancien'; if (n !== g) out.push(el('h3', '', g = n));
-    const r = el('div', 'row' + (c === current ? ' on' : '')), t = el('button', 't'), x = el('button', 'x'); t.append(el('b', '', c.title), el('time', '', clockOf(c.at)), el('small', '', (c.messages.findLast((m) => m.content)?.content || '').replace(/[*_#`>]/g, '').slice(0, 80))); t.onclick = () => open(c); if (c.kind === 'code') t.querySelector('b').prepend(el('i', 'tag', 'Code'));
-    x.ariaLabel = `Supprimer « ${c.title} »`; x.append(icon('bin')); x.onclick = async () => { if (!x.classList.contains('sure')) { x.classList.add('sure'); x.replaceChildren('Effacer ?'); setTimeout(() => { x.classList.remove('sure'); x.replaceChildren(icon('bin')); }, 3000); return; } if (busy && c === current) return; chats = chats.filter((k) => k !== c); await store('readwrite', (s) => s.delete(c.id)); if (c === current) { current = null; draw(); } list(); }; r.append(t, x); out.push(r);
-  }
-  $('list').replaceChildren(...(out.length ? out : [el('p', 'help', q ? 'Aucun résultat.' : 'Tes discussions apparaîtront ici.')]));
+  const row = (c) => {
+    const r = el('div', 'row' + (c === current ? ' on' : '') + (picked?.has(c) ? ' picked' : '') + (opened === c ? ' open' : '')), t = el('button', 't'), body = el('span', 'txt'), kind = picked ? 'check' : c.pinned ? 'pin' : c.kind === 'code' ? 'code' : c.messages.some((m) => m.images) ? 'image' : 'bubble';
+    body.append(el('b', '', titleOf(c)), el('time', '', clockOf(c.at)), el('small', '', plain(c.messages.findLast((m) => m.content)?.content.slice(0, 300) || '').slice(0, 90))); t.append(pict(kind), body); if (picked) t.setAttribute('aria-pressed', picked.has(c));
+    t.onclick = () => { if (picked) { picked.has(c) ? picked.delete(c) : picked.add(c); return list(); } open(c); }; r.append(t); if (picked) return r;
+    const more = el('button', 'more', '⋯'); more.ariaLabel = `Options de « ${titleOf(c)} »`; more.setAttribute('aria-expanded', opened === c); more.onclick = () => { opened = opened === c ? null : c; list(); }; r.append(more);
+    if (opened === c) { const d = el('div', 'do'), a = (n, l, f) => { const b = pict(n, 'button'); b.append(l); b.onclick = f; d.append(b); }; a('pin', c.pinned ? 'Désépingler' : 'Épingler', () => { c.pinned = !c.pinned; opened = null; save(c); list(); }); a('pen', 'Renommer', () => rename(c, r)); a('bin', 'Supprimer', () => toss([c])); r.append(d); } return r;
+  };
+  const sorted = [...chats].sort((a, b) => b.at - a.at), hits = q ? sorted.filter((c) => fold(titleOf(c) + ' ' + c.messages.map((m) => m.content).join(' ')).includes(q)) : sorted, pins = q ? [] : hits.filter((c) => c.pinned);
+  if (q) out.push(el('h3', '', hits.length ? `${hits.length} résultat${hits.length > 1 ? 's' : ''}` : 'Aucun résultat')); if (pins.length) out.push(el('h3', '', 'Épinglées'), ...pins.map(row));
+  for (const c of hits) { if (q) { out.push(row(c)); continue; } if (c.pinned) continue; const d = days(c.at), n = d <= 0 ? 'Aujourd’hui' : d === 1 ? 'Hier' : d < 7 ? '7 derniers jours' : d < 30 ? '30 derniers jours' : 'Plus ancien'; if (n !== g) out.push(el('h3', '', g = n)); out.push(row(c)); }
+  if (!chats.length) out.push(el('p', 'help', 'Tes discussions apparaîtront ici.')); $('list').replaceChildren(...out); bar();
 }
 const clockOf = (at) => { const d = new Date(at), today = new Date().toDateString() === d.toDateString(); return today ? d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }); };
 function open(c) { if (busy) return drawer(false); hush(); drawer(false); const v = c.kind === 'code' ? 'code' : 'chat'; if (v !== at) return go(v, c); current = c; draw(); }
@@ -75,7 +100,7 @@ async function go(name, chat = null) {
   await orb.travel(side, () => { at = name; orb.work(null); document.body.className = document.body.className.replace(/\bin-\w+/g, '').trim() + ' in-' + name; document.querySelectorAll('#spaces [data-view]').forEach((b) => b.toggleAttribute('data-on', b.dataset.view === name)); current = chat; $('input').placeholder = name === 'code' ? 'Que veux-tu coder ?' : 'ou écris ici'; document.querySelectorAll(PARTS).forEach((n) => n.getAnimations().forEach((x) => x.effect?.getTiming().fill === 'forwards' && x.cancel())); slide(0, 1, side * 60, 0, { duration: 520, easing: 'cubic-bezier(.15,.8,.3,1)', fill: 'backwards' }); draw(); if (name === 'image') paintIn(); });
   moving = false; sphere();
 }
-function drawer(open) { if (open) { $('find').value = ''; list(); document.activeElement?.blur(); } document.body.classList.toggle('drawer', open); $('drawer').inert = !open; $('shade').hidden = !open; }
+function drawer(open) { picked = opened = null; if (open) { $('find').value = ''; list(); document.activeElement?.blur(); } document.body.classList.toggle('drawer', open); $('drawer').inert = !open; $('shade').hidden = !open; }
 // ---------- photos ----------
 async function shrink(f) { const url = URL.createObjectURL(f); try { const i = new Image(); i.src = url; await i.decode(); const k = Math.min(1, 1280 / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(i.naturalWidth * k); c.height = Math.round(i.naturalHeight * k); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(i, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.85); } finally { URL.revokeObjectURL(url); } }
 function thumbs() { $('thumbs').hidden = !photos.length; $('thumbs').replaceChildren(...photos.map((u, n) => { const s = el('span'), i = el('img'), x = el('button', '', '×'); i.src = u; i.alt = 'Photo à envoyer'; x.type = 'button'; x.ariaLabel = 'Retirer la photo'; x.onclick = () => { photos.splice(n, 1); thumbs(); }; s.append(i, x); return s; })); refresh(); }
@@ -188,6 +213,7 @@ document.addEventListener('touchmove', (e) => { if (e.touches.length > 1 && e.ca
 $('photo').onclick = () => $('file').click(); $('file').onchange = () => { addPhotos($('file').files).then(() => { $('file').value = ''; }); }; $('input').onpaste = (e) => { const f = [...(e.clipboardData?.files || [])].filter((x) => x.type.startsWith('image/')); if (f.length) { e.preventDefault(); addPhotos(f); } };
 $('mic').onclick = () => { if (busy) return; if (!settings.key) return needKey(); if (Rec) return listen(); $('input').focus(); hint('Utilise le micro du clavier, en bas à droite.'); };
 const fresh = () => { if (busy) return; hush(); if (!current) calmSky(); current = null; drawer(false); draw(); };
+$('dPick').onclick = () => { picked = picked ? null : new Set(); opened = null; list(); }; $('dBarGo').onclick = () => { if (picked) { const l = [...picked]; picked = null; toss(l); list(); } else { clearTimeout(undoT); chats.push(...trash); trash = []; list(); } };
 $('goList').onclick = () => drawer(true); $('dClose').onclick = $('shade').onclick = () => drawer(false); $('find').oninput = list; $('goSettings').onclick = openSettings; $('goModels').onclick = $('codeModels').onclick = () => openModels(); $('goNew').onclick = $('codeNew').onclick = $('new').onclick = fresh; document.querySelectorAll('[data-view]').forEach((b) => { b.onclick = () => go(b.dataset.view); }); $('zoom').onclick = () => $('zoom').close();
 // Le clavier d'iOS passe par-dessus la page : on suit la hauteur vraiment visible.
 const vv = globalThis.visualViewport, root = document.documentElement.style, alone = navigator.standalone === true;
