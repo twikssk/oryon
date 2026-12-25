@@ -10,7 +10,7 @@ Quand on te demande de modifier le code : réponds par une ou deux phrases, puis
 Quand on te pose une question : explique simplement, avec de courts extraits si besoin.
 Si tu n'es pas sûr qu'une native, un événement ou une fonction existe, dis-le. Réponds dans la langue de la personne et tutoie-la.`;
 const NO = /(?<![\p{L}\d])(?:nue?s?|nudes?|naked|topless|nudit[eé]|seins? nus?|poitrine nue|porno?\w*|hentai|nsfw|sexe|sexuel\w*|sex(?:y|ual\w*)?|[eé]roti\w+|erotic\w*|lingerie|orgasm\w*|p[eé]nis|vagin\w*|genital\w*|g[eé]nita\w+|strip[- ]?tease\w*|d[eé]shabill\w+|undress\w*|sans v[eê]tements?|without clothes|loli\w*|shota\w*)(?![\p{L}\d])/iu;
-const TINT = { code: ['#ff2436', '#ff8a5c'], image: ['#a03cff', '#ff7ad9'] }, VERSION = '1.4';
+const TINT = { code: ['#ff2436', '#ff8a5c'], image: ['#a03cff', '#ff7ad9'] }, VERSION = '1.4.1';
 const LOOK = 'Regarde cette image et dis-moi ce que tu vois.';
 // ---------- rangement sur le téléphone ----------
 let settings = { key: '', model: FREE, modelName: '', facts: '', talk: 'fr-FR', read: true, name: 'Oryon', clock: true, accent: '#4db8ff', warm: '#ffb02e', paint: '' }; try { settings = { ...settings, ...JSON.parse(localStorage.oryon || '{}') }; } catch { /* premiers pas */ }
@@ -27,7 +27,7 @@ function markdown(text) {
 }
 function copier(t) { const b = el('button', 'copy'); b.type = 'button'; b.ariaLabel = 'Copier'; b.append(icon('copy')); b.onclick = async () => { try { await navigator.clipboard.writeText(t); b.replaceChildren(icon('done')); setTimeout(() => b.replaceChildren(icon('copy')), 1400); } catch { hint('Copie refusée par le téléphone.'); } }; return b; }
 function fill(n, m, live) {
-  n.replaceChildren(); n.classList.toggle('wait', !!live && !m.content); if (live && !m.content) n.append(el('span', 'dots', 'Réflexion…')); if (m.content) n.append(markdown(m.content)); if (m.error) n.append(el('p', 'err', m.error)); if (live) return;
+  n.replaceChildren(); n.classList.toggle('wait', !!live && !m.content); if (live && !m.content) n.append(el('span', 'dots', 'Réflexion…')); if (m.content) n.append(markdown(m.content)); if (m.via && m.content) n.append(el('p', 'via', m.via)); if (m.error) n.append(el('p', 'err', m.error)); if (live) return;
   const a = el('div', 'acts'); if (m.content) { const s = el('button', 'hear'); s.type = 'button'; s.ariaLabel = 'Écouter'; s.append(icon('sound')); s.onclick = () => (s.classList.contains('on') ? hush() : speak(m.content, s)); a.append(copier(m.content), s); }
   if (m.error || m.stopped) { const r = el('button', 'again', 'Réessayer'); r.type = 'button'; r.onclick = () => { if (busy || current?.messages.at(-1) !== m) return; current.messages.pop(); answer(); }; if (current?.messages.at(-1) === m) a.append(r); } n.append(a);
 }
@@ -128,13 +128,25 @@ function system(msgs) {
   const asked = fold(msgs.filter((m) => m.role === 'user').slice(-2).map((m) => m.content).join(' ')).replace(/[’']/g, ' '), now = DATED.test(asked) ? ` Nous sommes le ${new Date().toLocaleString('fr-FR', { dateStyle: 'full', timeStyle: 'short' })}, heure du téléphone.` : '';
   if (at === 'code') return CODE + now; return `Tu es ${settings.name}, un assistant personnel sur téléphone. Réponds dans la langue de la personne. ${TU} ${BREF} Si on te demande une traduction, donne d’abord la traduction seule.${now} Tu n’as pas accès à internet : si une information peut avoir changé (horaires, prix, règles de visa), dis de la vérifier.${settings.facts.trim() ? `\n\nCe que tu sais de la personne : ${settings.facts.trim()}` : ''}`;
 }
-function payload(msgs) { let left = 3; return msgs.filter((m) => !m.error || m.content).slice(-20).reverse().map((m) => { const im = (m.images || []).filter(() => left-- > 0), text = m.content || (m.images ? LOOK : ''); return { role: m.role, content: im.length ? [{ type: 'text', text }, ...im.map((url) => ({ type: 'image_url', image_url: { url } }))] : text }; }).filter((m) => m.content.length).reverse(); }
+// Ce modèle lit-il les photos ? null si on ne sait pas
+async function sees(id) { if (id === FREE) return true; await loadModels(); const m = all.find((x) => x.id === id); return m ? (m.architecture?.input_modalities || []).includes('image') : null; }
+async function why(res) { // message clair à partir de la réponse d'OpenRouter
+  let d = ''; try { const j = await res.json(); d = String(j.error?.metadata?.raw || j.error?.message || ''); } catch { /* pas de détail */ }
+  if (/data policy|privacy|training/i.test(d)) return 'Ton compte OpenRouter bloque les modèles gratuits. Autorise-les sur openrouter.ai/settings/privacy, puis réessaie.';
+  if (/image input|support image|vision|multimodal/i.test(d)) return 'Ce modèle ne lit pas les photos. Touche la puce et choisis « Automatique ».';
+  return (ERR[res.status] || `OpenRouter a répondu ${res.status}. Réessaie.`) + (d && ![401, 402].includes(res.status) ? ` (Détail : ${d.slice(0, 140)})` : '');
+}
+function payload(msgs, eyes = true) { let left = eyes ? 3 : 0; return msgs.filter((m) => !m.error || m.content).slice(-20).reverse().map((m) => { const im = (m.images || []).filter(() => left-- > 0), text = (m.content || (m.images ? LOOK : '')) + (m.images && !im.length ? '\n\n[Une photo envoyée ici n’est plus jointe.]' : ''); return { role: m.role, content: im.length ? [{ type: 'text', text }, ...im.map((url) => ({ type: 'image_url', image_url: { url } }))] : text }; }).filter((m) => m.content.length).reverse(); }
 async function answer() {
   const c = current, reply = { role: 'assistant', content: '' }, msgs = [...c.messages], ctrl = busy = new AbortController(), aloud = voice && settings.read; voice = false; c.messages.push(reply); draw(); const node = $('messages').lastElementChild; fill(node, reply, true); down(); orb.set({ mode: 'think' }); refresh();
   let queued = false; const paint = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; if (busy !== ctrl) return; const b = $('messages'), stick = b.scrollHeight - b.scrollTop - b.clientHeight < 140; fill(node, reply, true); if (stick) down(); }); };
   try {
-    const res = await fetch(API + '/chat/completions', { method: 'POST', signal: ctrl.signal, headers: { Authorization: 'Bearer ' + settings.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ model: settings.model, stream: true, max_tokens: at === 'code' ? 16000 : 4000, messages: [{ role: 'system', content: system(msgs) }, ...payload(msgs)] }) });
-    if (!res.ok) throw new Error(ERR[res.status] || `OpenRouter a répondu ${res.status}. Réessaie.`);
+    // Une photo avec un modèle qui n'en lit pas : le modèle automatique gratuit prend le relais, pour ce message seulement
+    const pictured = !!msgs.at(-1)?.images, some = msgs.slice(-20).some((m) => m.images), can = some ? await sees(settings.model) : true; let model = pictured && can === false ? FREE : settings.model;
+    const ask = (id, eyes) => fetch(API + '/chat/completions', { method: 'POST', signal: ctrl.signal, headers: { Authorization: 'Bearer ' + settings.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ model: id, stream: true, max_tokens: at === 'code' ? 16000 : 4000, messages: [{ role: 'system', content: system(msgs) }, ...payload(msgs, eyes)] }) });
+    let res = await ask(model, pictured || can !== false);
+    if (!res.ok && some && can === null && [400, 404].includes(res.status)) { model = pictured ? FREE : model; res = await ask(model, pictured); }
+    if (!res.ok) throw new Error(await why(res)); if (model !== settings.model) reply.via = 'Photo lue par un modèle gratuit : le tien ne les lit pas.';
     const rd = res.body.getReader(), dec = new TextDecoder(); let buf = '';
     for (;;) { const { done, value } = await rd.read(); if (done) break; buf += dec.decode(value, { stream: true }); const l = buf.split('\n'); buf = l.pop(); for (const x of l) { if (!x.startsWith('data: ') || x.startsWith('data: [DONE]')) continue; let d; try { d = JSON.parse(x.slice(6)); } catch { continue; } if (d.error) throw new Error(ERR[d.error.code] || 'Le modèle s’est arrêté. Réessaie.'); const t = d.choices?.[0]?.delta?.content; if (t) { reply.content += t; paint(); } } }
     if (!reply.content) reply.error = 'Réponse vide. Réessaie.';
