@@ -3,14 +3,14 @@ const $ = (id) => document.getElementById(id), el = (t, c = '', x = '') => { con
 const API = 'https://openrouter.ai/api/v1', FREE = 'openrouter/free';
 const icon = (n) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), u = document.createElementNS('http://www.w3.org/2000/svg', 'use'); u.setAttribute('href', '#i-' + n); s.append(u); return s; };
 const TU = 'Tutoie toujours la personne : « tu », jamais « vous ». Dans les autres langues, utilise aussi la forme familière. Exception : dans un message ou un texte destiné à quelqu’un d’autre, garde le ton adapté à cette personne.';
-const BREF = 'Réponds court : une ou deux phrases pour une discussion normale. Développe seulement si on te demande une explication, une liste, un texte ou du code. Va droit au but : ne répète pas ce que la personne vient d’écrire et n’ajoute pas de question juste pour relancer. Si son message est incompréhensible ou ne fait qu’une lettre, demande seulement ce qu’elle veut, en une phrase. Ne parle pas de la date, du jour ni de l’heure si on ne te le demande pas.';
+const BREF = 'Réponds court : une ou deux phrases pour une discussion normale. Développe seulement si on te demande une explication, une liste, un texte ou du code. Va droit au but : ne répète pas ce que la personne vient d’écrire et n’ajoute pas de question juste pour relancer. Si son message est incompréhensible ou ne fait qu’une lettre, demande seulement ce qu’elle veut, en une phrase. Ne parle pas de la date, du jour ni de l’heure si on ne te le demande pas. Tu ne sais pas programmer de rappel, d’alarme ni de minuteur : si on t’en demande un, dis-le en une phrase, sans jamais faire semblant.';
 const DATED = /\b(?:date|jours?|journee|heures?|aujourd|demain|hier|matin|midi|soir|soiree|nuit|semaines?|week-?end|mois|ans?|annees?|quand|depuis|prochaine?s?|derniere?s?|bientot|age|anniversaire|noel|nouvel an|paques|ete|automne|hiver|printemps|vacances|planning|calendrier|agenda|echeance|delai|retard|rappel\w*|combien de temps|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|20\d\d|\d+ ?h(?:\d\d)?|today|tomorrow|yesterday|tonight|morning|evening|day|days|week|month|year|time|when|birthday|christmas|now|maintenant|hoy|manana|fecha|hora|heute|morgen|gestern|datum|uhr|oggi|domani|hoje|amanha)\b/;
 const CODE = `Tu es un assistant de programmation dans un éditeur de code. Tu connais bien FiveM (Lua, natives, ESX, QBCore, ox_lib, oxmysql, NUI en HTML/CSS/JS).
 Quand on te demande de modifier le code : réponds par une ou deux phrases, puis donne le résultat dans UN SEUL bloc de code. Le bloc contient tout le fichier (ou toute la sélection fournie), en entier, sans jamais abréger avec des « ... » ni « reste du code inchangé ». Ne change que ce qui est demandé et garde le style et les commentaires existants.
 Quand on te pose une question : explique simplement, avec de courts extraits si besoin.
 Si tu n'es pas sûr qu'une native, un événement ou une fonction existe, dis-le. Réponds dans la langue de la personne et tutoie-la.`;
 const NO = /(?<![\p{L}\d])(?:nue?s?|nudes?|naked|topless|nudit[eé]|seins? nus?|poitrine nue|porno?\w*|hentai|nsfw|sexe|sexuel\w*|sex(?:y|ual\w*)?|[eé]roti\w+|erotic\w*|lingerie|orgasm\w*|p[eé]nis|vagin\w*|genital\w*|g[eé]nita\w+|strip[- ]?tease\w*|d[eé]shabill\w+|undress\w*|sans v[eê]tements?|without clothes|loli\w*|shota\w*)(?![\p{L}\d])/iu;
-const TINT = { code: ['#ff2436', '#ff8a5c'], image: ['#a03cff', '#ff7ad9'] }, VERSION = '1.7';
+const TINT = { code: ['#ff2436', '#ff8a5c'], image: ['#a03cff', '#ff7ad9'] }, VERSION = '1.8';
 const LOOK = 'Regarde cette image et dis-moi ce que tu vois.';
 // ---------- rangement sur le téléphone ----------
 let settings = { key: '', model: FREE, modelName: '', facts: '', talk: 'fr-FR', read: true, voiceFr: '', name: 'Oryon', clock: true, accent: '#4db8ff', warm: '#ffb02e', paint: '' }; try { settings = { ...settings, ...JSON.parse(localStorage.oryon || '{}') }; } catch { /* premiers pas */ }
@@ -85,12 +85,12 @@ const ORDER = ['chat', 'code', 'image'], PARTS = '#hud,#top,#spaces,#stage,#bar,
 // ---------- planètes et pays, comme sur PC ----------
 const AWAY = /^(?:enleve|retire|cache|ferme|fais disparaitre|supprime)[rsz]? (?:la |cette |les |le )?(?:planetes?|globe|carte|pays)\b/, wish = (t) => (orb.body && AWAY.test(fold(t)) ? { body: '', alone: true } : scene.order(t));
 const calmSky = () => { if (orb.body) { scene.go(''); } };
-plugins.use({ pc: false, settings: () => settings, save: (o) => { Object.assign(settings, o); keep(); }, get: async (u) => { const r = await fetch(u); if (!r.ok) throw new Error('réponse ' + r.status); return r.json(); },
+plugins.use({ pc: false, settings: () => settings, save: (o) => { Object.assign(settings, o); keep(); },
   launch: (s) => { const w = window.open(s.target, '_blank', 'noopener'); return w ? '' : `[Ouvrir ${s.name.replace(/[[\]]/g, '')}](${s.target})`; } });
 async function plugTalk(text, o) {
   if (busy) return; const aloud = voice && settings.read; voice = false; if (o.plugin === 'raccourci' && o.arg.kind === 'ask') { $('input').value = o.arg.target; voice = aloud; return send(); }
   if (!current) { current = { id: crypto.randomUUID(), title: text.slice(0, 50), at: Date.now(), messages: [] }; chats.push(current); } const c = current, reply = { role: 'assistant', content: '' }; c.messages.push({ role: 'user', content: text }, reply); draw(); fill($('messages').lastElementChild, reply, true);
-  reply.content = String(await plugins.run(o)); reply.via = `Plugin ${o.name}`; c.at = Date.now(); if (current === c) { fill($('messages').lastElementChild, reply); down(); } save(c); if (aloud) speak(reply.content, $('messages').lastElementChild?.querySelector('.hear'));
+  reply.content = String(await plugins.run(o)); reply.via = `Raccourci ${o.name}`; c.at = Date.now(); if (current === c) { fill($('messages').lastElementChild, reply); down(); } save(c); if (aloud) speak(reply.content, $('messages').lastElementChild?.querySelector('.hear'));
 }
 async function space(text) { // vrai si la phrase ne demandait rien d'autre
   const o = at === 'chat' && !photos.length && wish(text); if (!o) return false;
