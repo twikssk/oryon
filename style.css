@@ -1,4 +1,4 @@
-:root{--accent:#4db8ff;--on:#0b0d10;--bg:#050608;--line:#ffffff1f;--text:#eef1f4;--dim:#a2abb5;--bad:#ff9d8f;--h:100dvh}
+:root{--accent:#4db8ff;--on:#0b0d10;--bg:#050608;--line:#ffffff1f;--text:#eef1f4;--dim:#a2abb5;--bad:#ff9d8f;--h:100dvh;--full:100vh}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font:16px/1.5 -apple-system,system-ui,sans-serif;overscroll-behavior:none}
 button,input,textarea,select{font:inherit;color:inherit}button{cursor:pointer;touch-action:manipulation}[hidden]{display:none!important}
 svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;display:block}
@@ -45,3 +45,6 @@ dialog{color:var(--text);background:#0c1014;border:0;padding:0}dialog::backdrop{
 .pick{display:flex;gap:8px}.pick input{flex:1}.primary,.danger,#skip,.sheet footer button{padding:11px 16px;border-radius:13px;border:0;font-weight:600}.primary{background:var(--accent);color:var(--on)}.danger{background:#ffffff0d;color:var(--bad)}.sheet footer{display:flex;justify-content:flex-end;gap:9px;margin-top:18px}.sheet footer button:not(.primary){background:#ffffff12}
 .find{display:block;margin-top:12px}.find input{width:100%}.mod{display:block;width:100%;padding:10px 13px;border:0;border-radius:13px;background:none;text-align:left}.mod b,.mod small{display:block;font-weight:500}.mod small{color:var(--dim);font-size:13.5px;font-weight:400}.mod.on{background:color-mix(in srgb,var(--accent) 17%,transparent)}
 #mList{margin-top:10px}
+/* pleine hauteur, même quand iOS annonce une page trop courte */
+#orb,#shade,#install{bottom:auto;height:var(--full)}#drawer{bottom:auto;height:calc(var(--full) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px)}.sheet{position:fixed;inset:0 auto auto 0;margin:0;height:var(--full)}
+@media (pointer:coarse){button,a,select{outline:none}}#getKey{padding:4px 0 2px;color:var(--accent);font-weight:500;text-decoration:none}
