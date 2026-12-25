@@ -62,4 +62,4 @@ dialog{color:var(--text);background:var(--bg);border:0;padding:0}dialog::backdro
 #map .title::before{display:none}
 #map .title b{left:0;transform:translate(-50%,-50%);font-size:19px;letter-spacing:.04em;color:#e9f9ff}
 #map span{animation:venir .45s both}@keyframes venir{from{opacity:0}}
-.credit{margin:12px 4px 0;font-size:12.5px;line-height:1.45;color:var(--dim)}.reading #map,.in-code #map,.in-image #map{display:none}.in-chat:not(.reading) :is(#app,#stage,#orb){touch-action:none}
+.credit{margin:12px 4px 0;font-size:12.5px;line-height:1.45;color:var(--dim)}.reading #map,.in-code #map,.in-image #map{display:none}html,body,#app{touch-action:pan-x pan-y}.in-chat:not(.reading),.in-chat:not(.reading) :is(#app,#stage,#messages,#orb,#hud,#hint,header){touch-action:none}

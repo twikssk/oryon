@@ -10,7 +10,7 @@ Quand on te demande de modifier le code : réponds par une ou deux phrases, puis
 Quand on te pose une question : explique simplement, avec de courts extraits si besoin.
 Si tu n'es pas sûr qu'une native, un événement ou une fonction existe, dis-le. Réponds dans la langue de la personne et tutoie-la.`;
 const NO = /(?<![\p{L}\d])(?:nue?s?|nudes?|naked|topless|nudit[eé]|seins? nus?|poitrine nue|porno?\w*|hentai|nsfw|sexe|sexuel\w*|sex(?:y|ual\w*)?|[eé]roti\w+|erotic\w*|lingerie|orgasm\w*|p[eé]nis|vagin\w*|genital\w*|g[eé]nita\w+|strip[- ]?tease\w*|d[eé]shabill\w+|undress\w*|sans v[eê]tements?|without clothes|loli\w*|shota\w*)(?![\p{L}\d])/iu;
-const TINT = { code: ['#ff2436', '#ff8a5c'], image: ['#a03cff', '#ff7ad9'] }, VERSION = '1.3';
+const TINT = { code: ['#ff2436', '#ff8a5c'], image: ['#a03cff', '#ff7ad9'] }, VERSION = '1.3.1';
 const LOOK = 'Regarde cette image et dis-moi ce que tu vois.';
 // ---------- rangement sur le téléphone ----------
 let settings = { key: '', model: FREE, modelName: '', facts: '', talk: 'fr-FR', read: true, name: 'Oryon', clock: true, accent: '#4db8ff', warm: '#ffb02e', paint: '' }; try { settings = { ...settings, ...JSON.parse(localStorage.oryon || '{}') }; } catch { /* premiers pas */ }
@@ -168,6 +168,9 @@ document.querySelectorAll('[data-close]').forEach((b) => { b.onclick = () => b.c
 function tick() { const d = new Date(); $('clock').firstChild.textContent = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); $('clock').lastChild.textContent = d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }); setTimeout(tick, 1000 - d.getMilliseconds()); }
 // ---------- boutons ----------
 $('bar').onsubmit = (e) => { e.preventDefault(); send(); }; $('input').oninput = grow; $('input').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!busy) send(); } };
+// Deux doigts : jamais de zoom de la page par l'iPhone, le geste revient à la planète.
+for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, (e) => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', (e) => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false }); document.addEventListener('touchstart', (e) => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false });
 // Au doigt : glisser pour tourner la planète, pincer pour zoomer, toucher pour choisir.
 {
   const pts = new Map(); let g = null, wide = 0, many = false; const free = (e) => orb.body && at === 'chat' && !current && !document.body.classList.contains('drawer') && !e.target.closest?.('button, a, input, textarea, select, dialog, aside, form, section#install');
@@ -190,6 +193,6 @@ $('goList').onclick = () => drawer(true); $('dClose').onclick = $('shade').oncli
 // Le clavier d'iOS passe par-dessus la page : on suit la hauteur vraiment visible.
 const vv = globalThis.visualViewport, root = document.documentElement.style, alone = navigator.standalone === true;
 // Installée, iOS n'affiche rien dans une bande tout en bas (de la hauteur de la barre d'état). On reste donc dans la partie visible, et cette bande sert déjà de marge.
-const fit = () => { const open = innerHeight - vv.height < 120, lost = Math.max(screen.width, screen.height) - vv.height; if (open) { document.body.classList.toggle('short', alone && innerWidth < innerHeight && lost > 20 && lost < 100); root.setProperty('--full', Math.round(vv.height) + 'px'); } root.setProperty('--h', Math.round(vv.height) + 'px'); document.body.classList.toggle('keys', innerHeight - vv.height > 120); scrollTo(0, 0); if (document.activeElement === $('input')) down(); }; if (vv) { vv.addEventListener('resize', () => { fit(); setTimeout(sphere, 60); }); vv.addEventListener('scroll', () => scrollTo(0, 0)); fit(); }
+const fit = () => { if (vv.scale > 1.01) return; const open = innerHeight - vv.height < 120, lost = Math.max(screen.width, screen.height) - vv.height; if (open) { document.body.classList.toggle('short', alone && innerWidth < innerHeight && lost > 20 && lost < 100); root.setProperty('--full', Math.round(vv.height) + 'px'); } root.setProperty('--h', Math.round(vv.height) + 'px'); document.body.classList.toggle('keys', innerHeight - vv.height > 120); scrollTo(0, 0); if (document.activeElement === $('input')) down(); }; if (vv) { vv.addEventListener('resize', () => { fit(); setTimeout(sphere, 60); }); vv.addEventListener('scroll', () => scrollTo(0, 0)); fit(); }
 const phone = /iPhone|iPad|iPod/.test(navigator.userAgent), installed = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; if (phone && !installed) $('install').hidden = false; $('skip').onclick = () => { $('install').hidden = true; };
 (async () => { try { chats = await store('readonly', (s) => s.getAll()) || []; } catch { hint('Les discussions ne peuvent pas être gardées ici (navigation privée ?).', 0); } document.body.classList.add('in-chat'); apply(); pickName(); tick(); draw(); navigator.storage?.persist?.().catch(() => {}); navigator.serviceWorker?.register('sw.js').catch(() => {}); if (!settings.key && $('install').hidden) hint('Pour commencer, touche la puce à droite et ajoute ta clé.', 0); })();
