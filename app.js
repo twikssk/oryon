@@ -10,7 +10,7 @@ Quand on te demande de modifier le code : réponds par une ou deux phrases, puis
 Quand on te pose une question : explique simplement, avec de courts extraits si besoin.
 Si tu n'es pas sûr qu'une native, un événement ou une fonction existe, dis-le. Réponds dans la langue de la personne et tutoie-la.`;
 const NO = /(?<![\p{L}\d])(?:nue?s?|nudes?|naked|topless|nudit[eé]|seins? nus?|poitrine nue|porno?\w*|hentai|nsfw|sexe|sexuel\w*|sex(?:y|ual\w*)?|[eé]roti\w+|erotic\w*|lingerie|orgasm\w*|p[eé]nis|vagin\w*|genital\w*|g[eé]nita\w+|strip[- ]?tease\w*|d[eé]shabill\w+|undress\w*|sans v[eê]tements?|without clothes|loli\w*|shota\w*)(?![\p{L}\d])/iu;
-const TINT = { code: ['#ff2436', '#ff8a5c'], image: ['#a03cff', '#ff7ad9'] }, VERSION = '1.6';
+const TINT = { code: ['#ff2436', '#ff8a5c'], image: ['#a03cff', '#ff7ad9'] }, VERSION = '1.7';
 const LOOK = 'Regarde cette image et dis-moi ce que tu vois.';
 // ---------- rangement sur le téléphone ----------
 let settings = { key: '', model: FREE, modelName: '', facts: '', talk: 'fr-FR', read: true, voiceFr: '', name: 'Oryon', clock: true, accent: '#4db8ff', warm: '#ffb02e', paint: '' }; try { settings = { ...settings, ...JSON.parse(localStorage.oryon || '{}') }; } catch { /* premiers pas */ }
@@ -85,8 +85,16 @@ const ORDER = ['chat', 'code', 'image'], PARTS = '#hud,#top,#spaces,#stage,#bar,
 // ---------- planètes et pays, comme sur PC ----------
 const AWAY = /^(?:enleve|retire|cache|ferme|fais disparaitre|supprime)[rsz]? (?:la |cette |les |le )?(?:planetes?|globe|carte|pays)\b/, wish = (t) => (orb.body && AWAY.test(fold(t)) ? { body: '', alone: true } : scene.order(t));
 const calmSky = () => { if (orb.body) { scene.go(''); } };
+plugins.use({ pc: false, settings: () => settings, save: (o) => { Object.assign(settings, o); keep(); }, get: async (u) => { const r = await fetch(u); if (!r.ok) throw new Error('réponse ' + r.status); return r.json(); },
+  launch: (s) => { const w = window.open(s.target, '_blank', 'noopener'); return w ? '' : `[Ouvrir ${s.name.replace(/[[\]]/g, '')}](${s.target})`; } });
+async function plugTalk(text, o) {
+  if (busy) return; const aloud = voice && settings.read; voice = false; if (o.plugin === 'raccourci' && o.arg.kind === 'ask') { $('input').value = o.arg.target; voice = aloud; return send(); }
+  if (!current) { current = { id: crypto.randomUUID(), title: text.slice(0, 50), at: Date.now(), messages: [] }; chats.push(current); } const c = current, reply = { role: 'assistant', content: '' }; c.messages.push({ role: 'user', content: text }, reply); draw(); fill($('messages').lastElementChild, reply, true);
+  reply.content = String(await plugins.run(o)); reply.via = `Plugin ${o.name}`; c.at = Date.now(); if (current === c) { fill($('messages').lastElementChild, reply); down(); } save(c); if (aloud) speak(reply.content, $('messages').lastElementChild?.querySelector('.hear'));
+}
 async function space(text) { // vrai si la phrase ne demandait rien d'autre
   const o = at === 'chat' && !photos.length && wish(text); if (!o) return false;
+  if (o.plugin) { plugTalk(text, o); return true; }
   if (o.demo != null) { voice = false; if (o.demo) demo.start(); else demo.stop(); return true; }
   if (o.car) { if (!o.alone) return false; hint('Les voitures en 3D sont seulement sur ton PC.'); return true; }
   if (o.code) { go('code'); return true; } if (o.image != null) { if (!o.alone) return false; go('image').then(() => { $('pText').value = o.image; }); return true; }
@@ -204,7 +212,7 @@ function apply() { document.documentElement.style.setProperty('--accent', settin
 function openSettings() { drawer(false); $('sName').value = settings.name; $('sClock').checked = settings.clock; $('sAccent').value = settings.accent; $('sWarm').value = settings.warm; $('sTalk').value = settings.talk; $('sRead').checked = settings.read; $('sVoice').replaceChildren(); voices(); $('sFacts').value = settings.facts; $('ver').textContent = VERSION; $('settings').showModal(); }
 $('setForm').onsubmit = (e) => { e.preventDefault(); Object.assign(settings, { name: $('sName').value.trim() || 'Oryon', clock: $('sClock').checked, accent: $('sAccent').value, warm: $('sWarm').value, talk: $('sTalk').value, read: $('sRead').checked, voiceFr: $('sVoice').value, facts: $('sFacts').value }); keep(); apply(); $('settings').close(); };
 $('tryVoice').onclick = () => { const was = settings.voiceFr; settings.voiceFr = $('sVoice').value; speak(SAMPLE()); settings.voiceFr = was; };
-const tabs = [...document.querySelectorAll('#settings [role=tab]')]; tabs.forEach((b) => { b.onclick = () => { for (const t of tabs) { t.setAttribute('aria-selected', t === b); $(t.getAttribute('aria-controls')).hidden = t !== b; } b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); }; });
+const tabs = [...document.querySelectorAll('#settings [role=tab]')]; tabs.forEach((b) => { b.onclick = () => { for (const t of tabs) { t.setAttribute('aria-selected', t === b); $(t.getAttribute('aria-controls')).hidden = t !== b; } if (b.id === 'tab-plug') plugins.draw($('plugList')); b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); }; });
 $('wipe').onclick = async () => { const b = $('wipe'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Sûr ?'; setTimeout(() => { delete b.dataset.sure; b.textContent = 'Tout effacer'; }, 4000); return; } if (busy) return; await store('readwrite', (s) => s.clear()); chats = []; current = null; draw(); $('settings').close(); hint('Discussions effacées.'); };
 document.querySelectorAll('[data-close]').forEach((b) => { b.onclick = () => b.closest('dialog').close(); });
 function tick() { const d = new Date(); $('clock').firstChild.textContent = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); $('clock').lastChild.textContent = d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }); setTimeout(tick, 1000 - d.getMilliseconds()); }

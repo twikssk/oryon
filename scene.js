@@ -186,6 +186,7 @@ const scene = (() => {
     const n = flat(text), up = orb.body, ride = orb.vehicle; let m;
     // « lance la démo », « montre-moi une démonstration de tout ce que tu sais faire »
     if ((m = n.match(/^(?:(?:ok|bon|allez|vas y|oryon|orion|stp|tu peux|peux tu|est ce que tu peux) )*(?:(?:relance|lance|demarre|commence|joue|affiche|montre|fai[st]?|faire|start|play|show|arrete|stop|stoppe|coupe|quitte)[rsz]? )?(?:(?:moi|nous|me|toi|en|la|le|une|ta|the|a) )*(?:demo|demonstration|visite guidee)(?: (?:complete|generale|de tout|de l ia|de l appli|de l application|de toute l ia|de toi|d oryon|de tout ce que tu (?:sais|peux) faire|de ce que tu (?:sais|peux) faire|stp|s il te plait|maintenant|please))*$/))) return { body: '', demo: !/\b(?:arrete|stop|stoppe|coupe|quitte)[rsz]?\b/.test(n), alone: true };
+    const plug = globalThis.plugins?.order(text); if (plug) return { body: '', ...plug };
     const pic = imageOf(text); if (pic) return pic;
     const song = tune.order(text); if (song && !((up || ride) && /^volume/.test(song.music.do) && /^(?:monte|descend)/.test(n) && !/son|volume|musique/.test(n))) return song;
     if (/^(?:(?:ok|bon|allez|maintenant|oryon|orion|tu peux) )*(?:ouvre[rsz]?|ouvrir|passe[rsz]?|va|affiche[rsz]?|montre[rsz]?|lance[rsz]?|active[rsz]?|open|met[st]?(?: toi)?)(?: (?:moi|toi|en|dans|sur|a|la|le|l))* ?(?:partie|mode|espace|page|onglet)? ?(?:code|codage|coder)(?: (?:stp|s il te plait|maintenant))*$/.test(n) && /partie|mode|espace|page|onglet|coder|^(?:passe|va|open)/.test(n)) return { body: '', code: true, alone: true };
