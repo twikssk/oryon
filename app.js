@@ -11,7 +11,7 @@ Quand on te demande de modifier le code : réponds par une ou deux phrases, puis
 Quand on te pose une question : explique simplement, avec de courts extraits si besoin.
 Si tu n'es pas sûr qu'une fonction ou une commande existe, dis-le. Réponds dans la langue de la personne et tutoie-la.`;
 const NO = /(?<![\p{L}\d])(?:nue?s?|nudes?|naked|topless|nudit[eé]|seins? nus?|poitrine nue|porno?\w*|hentai|nsfw|sexe|sexuel\w*|sex(?:y|ual\w*)?|[eé]roti\w+|erotic\w*|lingerie|orgasm\w*|p[eé]nis|vagin\w*|genital\w*|g[eé]nita\w+|strip[- ]?tease\w*|d[eé]shabill\w+|undress\w*|sans v[eê]tements?|without clothes|loli\w*|shota\w*)(?![\p{L}\d])/iu;
-const TINT = { code: ['#ff2436', '#ff8a5c'], image: ['#a03cff', '#ff7ad9'] }, VERSION = '1.18';
+const TINT = { code: ['#ff2436', '#ff8a5c'], image: ['#a03cff', '#ff7ad9'] }, VERSION = '1.19';
 const LOOK = 'Regarde cette image et dis-moi ce que tu vois.';
 // ---------- rangement sur le téléphone ----------
 let settings = { key: '', model: FREE, modelName: '', facts: '', web: false, talk: 'fr-FR', read: true, voiceFr: '', name: 'Oryon', clock: true, accent: '#4db8ff', warm: '#ffb02e', paint: '' }; try { settings = { ...settings, ...JSON.parse(localStorage.oryon || '{}') }; } catch { /* premiers pas */ }
@@ -159,15 +159,16 @@ async function answer(search) {
   try {
     // Une photo avec un modèle qui n'en lit pas : le modèle automatique gratuit prend le relais, pour ce message seulement
     const pictured = !!msgs.at(-1)?.images, some = msgs.slice(-20).some((m) => m.images), can = some ? await sees(settings.model) : true; let model = pictured && can === false ? (strong.has(settings.model) ? strong.eyes : FREE) : settings.model;
+    const auto = settings.model === FREE; if (auto) { await Promise.race([loadModels(), new Promise((r) => setTimeout(r, 2500))]); const free = good().map((m) => m.id), last = msgs.at(-1)?.content || ''; model = strong.best(pictured ? 'image' : strong.kind(last, { code: at === 'code', before: msgs.filter((m) => m.role === 'user').at(-2)?.content }), (id) => free.includes(id)) || FREE; }
     const asks = at === 'chat' && !pictured && webNeed.need(msgs.at(-1)?.content || '') === 'sure'; let web = search || (asks && settings.web); if (asks && !web) reply.look = true;
     const ask = (id, eyes) => fetch(API + '/chat/completions', { method: 'POST', signal: ctrl.signal, headers: { Authorization: 'Bearer ' + settings.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ ...strong.ask(id, eyes && some), stream: true, max_tokens: at === 'code' ? 16000 : 4000, ...(web && { plugins: [{ id: 'web', engine: 'parallel', mode: 'turbo', max_results: 6 }] }), messages: [{ role: 'system', content: system(msgs, web) }, ...payload(msgs, eyes)] }) });
-    let res = await ask(model, pictured || can !== false);
+    let res = await ask(model, auto ? pictured : pictured || can !== false); if (auto && model !== FREE && !res.ok && ![401, 402, 429].includes(res.status)) { model = FREE; res = await ask(model, pictured); }
     if (!res.ok && some && can === null && [400, 404].includes(res.status)) { model = pictured ? FREE : model; res = await ask(model, pictured); }
     if (web && [400, 402, 403].includes(res.status)) { const poor = res.status === 402; web = false; res = await ask(model, pictured || can !== false); reply.via = poor ? 'Sans Internet : la recherche demande un peu de crédit OpenRouter.' : 'La recherche sur Internet n’a pas marché, j’ai répondu de mémoire.'; }
-    if (!res.ok) throw new Error(await why(res)); if (model !== settings.model) reply.via = 'Photo lue par un modèle gratuit : le tien ne les lit pas.';
+    if (!res.ok) throw new Error(await why(res)); if (model !== settings.model && !auto) reply.via = 'Photo lue par un modèle gratuit : le tien ne les lit pas.';
     const rd = res.body.getReader(), dec = new TextDecoder(); let buf = '', used = '';
     for (;;) { const { done, value } = await rd.read(); if (done) break; buf += dec.decode(value, { stream: true }); const l = buf.split('\n'); buf = l.pop(); for (const x of l) { if (!x.startsWith('data: ') || x.startsWith('data: [DONE]')) continue; let d; try { d = JSON.parse(x.slice(6)); } catch { continue; } if (d.model) used = d.model; if (d.error) throw new Error(ERR[d.error.code] || 'Le modèle s’est arrêté. Réessaie.'); const D = d.choices?.[0]?.delta || d.choices?.[0]?.message; for (const a of D?.annotations || []) { const u = a.url_citation; if (u?.url && !(reply.sources ||= []).some((s) => s.u === u.url) && reply.sources.length < 5) reply.sources.push({ t: String(u.title || '').slice(0, 120), u: u.url }); } const t = D?.content; if (t) { reply.content += t; paint(); } } }
-    const other = strong.real(model, used); if (other) reply.via = `${strong.LIST.find((m) => m.id === model).name} était saturé : réponse de ${strong.LIST.find((m) => m.id === other).name}.`;
+    const other = strong.real(model, used), name = strong.LIST.find((m) => m.id === (other || model))?.name; if (auto) { if (name && !reply.via) reply.via = `Automatique : ${name}`; } else if (other) reply.via = `${strong.LIST.find((m) => m.id === model).name} était saturé : réponse de ${strong.LIST.find((m) => m.id === other).name}.`;
     if (!reply.content) reply.error = 'Réponse vide. Réessaie.';
   } catch (e) { if (ctrl.signal.aborted) reply.stopped = true; else reply.error = e instanceof TypeError ? (navigator.onLine ? 'La connexion a coupé. Réessaie.' : 'Pas de réseau. Réessaie quand tu captes.') : e.message; }
   busy = null; c.at = Date.now(); orb.set({ mode: 'idle' }); if (current === c) { fill(node, reply); down(); } refresh(); await save(c); if (aloud && reply.content && !reply.error) speak(reply.content, node.querySelector('.hear'));
@@ -186,7 +187,7 @@ function pickName() { const s = $('model'); s.replaceChildren(new Option('Automa
 function choose(id, name) { settings.model = id; settings.modelName = name; keep(); pickName(); drawModels(); }
 function drawModels() {
   const q = fold($('mFind').value.trim()), out = [], line = (id, name, sub) => { const b = el('button', 'mod' + (id === settings.model ? ' on' : '')); b.type = 'button'; b.append(el('b', '', name), el('small', '', sub)); b.onclick = () => { choose(id, name); $('models').close(); hint(`${name} est choisi.`); }; return b; }, free = all.filter((m) => !+m.pricing.prompt && !+m.pricing.completion), paid = all.filter((m) => +m.pricing.prompt || +m.pricing.completion), ok = (m) => !q || fold(m.name + m.id).includes(q);
-  const see = (m) => (m.architecture?.input_modalities || []).includes('image') ? ' · lit les photos' : ''; if (!q) out.push(line(FREE, 'Automatique (gratuit)', 'Choisit un modèle gratuit à chaque message · lit les photos'));
+  const see = (m) => (m.architecture?.input_modalities || []).includes('image') ? ' · lit les photos' : ''; if (!q) out.push(line(FREE, 'Automatique (gratuit)', 'Choisit le meilleur modèle gratuit pour chaque question · lit les photos'));
   if (!q && good().length) out.push(el('h3', '', 'Gratuits et puissants'), ...good().map((m) => line(m.id, m.name, `Gratuit · ${m.about}`)));
   for (const [t, l] of [[q ? 'Gratuits' : 'Autres gratuits', free.filter((m) => ok(m) && (q || !strong.has(m.id)))], ['Payants', paid.filter(ok).slice(0, q ? 60 : 30)]]) if (l.length) out.push(el('h3', '', t), ...l.map((m) => line(m.id, m.name.replace(/ \(free\)$/, ''), money(m) + see(m)))); if (!all.length) out.push(el('p', 'help', 'La liste s’affichera quand tu auras du réseau.')); $('mList').replaceChildren(...out);
 }
