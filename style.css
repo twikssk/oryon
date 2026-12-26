@@ -93,3 +93,5 @@ dialog{color:var(--text);background:var(--bg);border:0;padding:0}dialog::backdro
 /* icônes du menu à glisser */
 #top button{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}#top.sorting,#top.sorting button{cursor:grabbing}#top.sorting button:not(.held){transition:translate .16s}#top .held{z-index:1;color:#fff;background:#ffffff1f}#top.sorting button::after{visibility:hidden;opacity:0}
 @media (prefers-reduced-motion:reduce){#top.sorting button:not(.held){transition:none}}
+.srcs{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:10px 0 2px;font-size:12.5px}.srcs span{color:var(--dim)}.srcs a{padding:3px 10px;border:1px solid var(--line);border-radius:99px;color:var(--text)!important;text-decoration:none;background:#ffffff0a}.srcs a:hover{background:#ffffff1a}
+.bot table{display:table;width:100%;margin:12px 0;font-size:.95em}.bot :is(th,td){padding:9px 12px 9px 0;border:0;border-bottom:1px solid var(--line);text-align:left;background:none}.bot th{font-weight:650}.bot tr:last-child td{border-bottom:0}.bot :is(th,td):not(:first-child){font-variant-numeric:tabular-nums}
