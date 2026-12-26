@@ -1,15 +1,37 @@
-// Les modèles gratuits et puissants d'OpenRouter, proposés d'office. Le même fichier sert sur le PC et sur le téléphone.
-// Un gratuit est parfois saturé : la demande passe alors au suivant de la liste.
+// Les modèles gratuits et puissants proposés d'office : Google, Groq et OpenRouter. Le même fichier sert sur le PC et sur le téléphone.
+// Chaque service a sa clé, gratuite. Les trois parlent le même langage (chat/completions).
 const strong = (() => {
+  const VIA = {
+    gemini: { name: 'Google', what: 'Gemini 4, le meilleur gratuit', url: 'https://generativelanguage.googleapis.com/v1beta/openai', key: /^(?:AIza[\w-]{30,60}|AQ\.[\w.-]{20,200})$/, test: '/models', site: 'https://aistudio.google.com/apikey' },
+    openrouter: { name: 'OpenRouter', what: 'GLM 5.3, Gemma 4, Flint, et les payants', url: 'https://openrouter.ai/api/v1', key: /^sk-or-[\w-]{20,200}$/, test: '/key', site: 'https://openrouter.ai/keys' },
+    groq: { name: 'Groq', what: 'GPT-OSS, très rapide', url: 'https://api.groq.com/openai/v1', key: /^gsk_[\w-]{20,200}$/, test: '/models', site: 'https://console.groq.com/keys' },
+  };
   const LIST = [
-    { id: 'z-ai/glm-5.3:free', name: 'GLM 5.3', about: 'Le meilleur : questions difficiles et code' },
+    { id: 'gemini/gemini-4-hydrogen', name: 'Gemini 4', about: 'Le plus fort, environ 20 par jour', eyes: true },
+    { id: 'gemini/gemini-3.5-flash-lite', name: 'Gemini Flash-Lite', about: 'Rapide, jusqu’à 500 par jour', eyes: true },
+    { id: 'z-ai/glm-5.3:free', name: 'GLM 5.3', about: 'Très fort, code compris' },
+    { id: 'groq/openai/gpt-oss-120b', name: 'GPT-OSS', about: 'Très rapide, messages courts' },
     { id: 'google/gemma-4-31b-it:free', name: 'Gemma 4', about: 'Fiable, lit les images', eyes: true },
     { id: 'recursive/flint-v1.1:free', name: 'Flint 1.1', about: 'Pour le code, en secours' },
   ];
-  const has = (id) => LIST.some((m) => m.id === id), eyes = LIST.find((m) => m.eyes).id, bare = (id) => String(id || '').replace(/:free$/, '');
-  const ask = (id, pictured, code) => (has(id) && !pictured ? { model: id, models: [id, ...(code ? [...LIST].reverse() : LIST).map((m) => m.id).filter((x) => x !== id)] } : { model: id });
-  const real = (id, used) => (has(id) && used && !bare(used).startsWith(bare(id)) ? LIST.find((m) => bare(used).startsWith(bare(m.id)))?.id || '' : ''); // celui qui a vraiment répondu, si ce n'est pas celui demandé
-  const why = (text) => (/data policy|privacy|training/i.test(text) ? 'Ton compte OpenRouter bloque les modèles gratuits. Autorise-les sur openrouter.ai/settings/privacy, puis réessaie.' : /per.?day|daily/i.test(text) ? 'Tu as utilisé toutes tes demandes gratuites d’aujourd’hui sur OpenRouter. Ça repart cette nuit.' : '');
+  const via = (id) => /^(gemini|groq)\//.exec(id)?.[1] || 'openrouter', raw = (id) => id.replace(/^(?:gemini|groq)\//, ''), full = (id) => (via(id) === 'openrouter' ? 'openrouter/' + id : id), get = (id) => LIST.find((m) => m.id === id), has = (id) => !!get(id), bare = (id) => String(id || '').replace(/:free$/, ''), keyOf = (k) => Object.keys(VIA).find((v) => VIA[v].key.test(k)) || '';
+  // Le corps de la demande, selon le service. Sur OpenRouter, un modèle gratuit saturé passe la main aux autres d'OpenRouter.
+  function body(id, { pictured, code, fast, max = 8000 } = {}) {
+    const v = via(id), model = raw(id); if (v === 'gemini') return { model, max_tokens: max, ...(fast && { reasoning_effort: 'low' }) }; if (v === 'groq') return { model, max_tokens: Math.min(max, 2000), ...(fast && { reasoning_effort: 'low' }) };
+    const mine = LIST.map((m) => m.id).filter((x) => via(x) === 'openrouter' && x !== id); return { model, ...(has(id) && !pictured && { models: [id, ...(code ? mine.reverse() : mine)] }), usage: { include: true }, max_tokens: max };
+  }
+  // Groq n'accepte que de petites demandes : on garde les consignes et la fin de la discussion
+  function fit(id, list) { if (via(id) !== 'groq') return list; const size = (m) => (typeof m.content === 'string' ? m.content.length : 0), head = list.filter((m) => m.role === 'system').map((m) => ({ ...m, content: m.content.slice(0, 6000) })), out = []; let left = 15000 - head.reduce((n, m) => n + size(m), 0); for (const m of list.filter((x) => x.role !== 'system').reverse()) { if (out.length && size(m) > left) break; out.unshift(size(m) > left ? { ...m, content: m.content.slice(-Math.max(1000, left)) } : m); left -= size(m); } return [...head, ...out]; }
+  const real = (id, used) => (via(id) === 'openrouter' && has(id) && used && !bare(used).startsWith(bare(id)) ? LIST.find((m) => via(m.id) === 'openrouter' && bare(used).startsWith(bare(m.id)))?.id || '' : ''); // celui qui a vraiment répondu, si ce n'est pas celui demandé
+  // Un message clair, et jusqu'à quand laisser ce modèle tranquille
+  function trouble(status, text, id) {
+    const v = via(id), V = VIA[v].name, now = Date.now(), t = String(text || ''), day = /per.?day|daily|PerDay|RPD|TPD|tokens per day/i.test(t), next = new Date(now); next.setUTCHours(v === 'gemini' ? 8 : 24, 5, 0, 0); if (next <= now) next.setUTCDate(next.getUTCDate() + 1);
+    if (v === 'openrouter' && /data policy|privacy|training/i.test(t)) return { text: 'Ton compte OpenRouter bloque les modèles gratuits. Autorise-les sur openrouter.ai/settings/privacy, puis réessaie.', until: now + 12e4, all: true };
+    if (status === 429 && day) return { text: `Tu as utilisé tes demandes gratuites d’aujourd’hui chez ${V}${v === 'gemini' ? ' pour ce modèle' : ''}. Ça repart demain.`, until: +next, all: v === 'openrouter' };
+    if (status === 429) return { text: `${V} demande d’attendre une minute.`, until: now + 6e4 }; if (status === 401 || /API key not valid|API_KEY_INVALID|invalid api key/i.test(t)) return { text: `${V} refuse ta clé. Remets-la dans la fenêtre Modèles.`, until: now + 12e4, all: true };
+    if (status === 413) return { text: 'Ce message est trop long pour ce modèle.', until: 0 }; if (status === 404) return { text: 'Ce modèle n’est plus disponible.', until: now + 36e5 }; if (status === 0 || status >= 500) return { text: `${V} ne répond pas.`, until: now + 6e4 }; return null;
+  }
+  const rest = new Map(), tire = (id, t) => { if (t?.until) for (const m of LIST) if (m.id === id || (t.all && via(m.id) === via(id))) rest.set(m.id, t.until); }, awake = (id) => !(rest.get(id) > Date.now()), wake = () => rest.clear();
   // ---------- choix automatique ----------
   // 'code', 'dur' (réfléchir, rédiger, comparer, calculer…) ou 'simple' (bavardage, question courte). before : le message d'avant, pour « continue » ou « plus court ».
   const flat = (t) => String(t || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9+#]+/g, ' ').trim();
@@ -19,7 +41,8 @@ const strong = (() => {
     if (code) return 'code'; const n = flat(text), words = n.split(' ').length; if (before && words <= 7 && FOLLOW.test(n)) return kind(before); if (/```/.test(text) || CODE.test(n.replace(NOTCODE, ' '))) return 'code';
     if (n.length > (spoken ? 200 : 160)) return 'dur'; return HARD.test(n) && words > (spoken ? 5 : 2) ? 'dur' : 'simple';
   }
-  const best = (k, ok = has) => { const l = { code: [0, 2, 1], dur: [0, 1, 2], image: [1], simple: [1, 0, 2] }[k].map((i) => LIST[i].id).filter(ok); return l[0] || ''; };
-  return { LIST, kind, best, has, eyes, ask, real, why };
+  // Les modèles à essayer, du meilleur au moins bon. ok : ceux dont on a la clé et qui sont encore gratuits.
+  const ORDER = { code: [0, 2, 5, 3, 4, 1], dur: [0, 2, 3, 4, 1, 5], image: [0, 1, 4], simple: [1, 4, 3, 2] }, line = (k, ok = has) => ORDER[k].map((i) => LIST[i].id).filter((id) => ok(id) && awake(id));
+  return { VIA, LIST, kind, line, has, get, via, raw, full, keyOf, body, fit, real, trouble, tire, wake };
 })();
 if (typeof module !== 'undefined') module.exports = strong;
