@@ -10,6 +10,6 @@ const names = (() => {
     tag.style.transform = `translate(${Math.max(w, Math.min(innerWidth - w, p.x))}px,${y}px) translateX(-50%)`; requestAnimationFrame(follow);
   }
   function show(b, ms) { if (!NAME[b]) return hide(); if (b !== body) tag.textContent = NAME[body = b]; until = ms ? performance.now() + ms : Infinity; if (!running) { running = true; follow(); } }
-  document.addEventListener('pointerleave', hide); addEventListener('blur', hide);
+  document.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') hide(); }); addEventListener('blur', hide);
   return { hover(b, x, y) { spot = [x, y]; show(b); }, flash(b) { spot = null; show(b, 3500); }, hide };
 })();

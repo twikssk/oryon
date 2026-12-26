@@ -384,7 +384,7 @@ void main(){
   Object.defineProperty(api, 'view', { get: () => (sysTo && focus === 'terre' && held === 'terre' ? { size: cam.size, lat: cam.lat / RAD, lon: ((BODIES.terre.turn / RAD + 540) % 360 + 360) % 360 - 180, busy: !!cam.job || !!goal && !goal.go } : null) });
   // Ville dont le point ou le nom est sous la souris
   api.mark = (x, y) => { if (tagOf < 0.5) return null; for (const m of marks) if (!m.title && m.sx != null && Math.abs(y - m.sy) < 11 && (m.left ? x > m.sx - m.w && x < m.sx + 9 : x > m.sx - 9 && x < m.sx + (m.hid ? 9 : m.w))) return m; return null; };
-  api.at = (n) => { const b = BODIES[n]; return ready() && b?.R > 1 ? { x: b.x / ratio, y: (cv.height - b.y) / ratio, r: b.R / ratio, centre: n === focus } : null; }; // où se trouve un astre à l'écran
+  api.at = (n) => { const b = BODIES[n]; return sysTo && sys > 0.6 && b?.R > 1 ? { x: b.x / ratio, y: (cv.height - b.y) / ratio, r: b.R / ratio, centre: n === focus } : null; }; // où se trouve un astre à l'écran
   // Ce qu'il y a sous la souris : { body } pour une planète autour, { lat, lon, centre } sur l'astre du milieu
   api.pick = (x, y) => {
     if (onCar()) { const u = Math.min(cv.width * 0.17, cv.height * 0.205) * ride.size; return Math.hypot((x * ratio - cv.width / 2) / (u * 1.9), (cv.height - y * ratio - cv.height * 0.5) / (u * 0.95)) < 1 ? { centre: true, body: 'voiture' } : null; }
