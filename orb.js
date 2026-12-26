@@ -317,7 +317,7 @@ void main(){
     const w = W / ratio, h = H / ratio, taken = [];
     for (const m of marks) { // les plus importantes d'abord : une étiquette qui en recouvrirait une autre est cachée, son point reste
       const [px, py, gz] = project(m.y, m.x, T), x = px / ratio, y = h - py / ratio;
-      const seen = gz > 0.15 && x > 8 && x < w - 8 && y > 44 && y < h - 118 && !(y < 130 && x < 250) && !(y < 90 && x > w - 460) && !(x > w - 52 && y < 330); m.node.style.display = seen ? '' : 'none'; m.sx = seen ? x : null; m.sy = y; if (!seen) continue;
+      const seen = gz > 0.15 && x > 8 && x < w - 8 && y > 44 && y < h - 118 && !(y < 130 && x < 250) && !(y < 90 && x > w - 460) && !(x > w - 52 && y < 374); m.node.style.display = seen ? '' : 'none'; m.sx = seen ? x : null; m.sy = y; if (!seen) continue;
       const spot = (left) => [left ? x - m.w : x, y - m.h / 2 + 2, left ? x : x + m.w, y + m.h / 2 - 2], ok = (b) => b[0] > 4 && b[2] < w - 4 && !taken.some((t) => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1]);
       const side = !!m.left, left = ok(spot(side)) ? side : ok(spot(!side)) ? !side : side, box = spot(left), free = ok(box); m.left = left; // à droite du point, sinon à gauche
       m.node.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; m.node.classList.toggle('left', left); m.node.classList.toggle('mute', !free); m.hid = !free;
