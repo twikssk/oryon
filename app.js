@@ -11,7 +11,7 @@ Quand on te demande de modifier le code : réponds par une ou deux phrases, puis
 Quand on te pose une question : explique simplement, avec de courts extraits si besoin.
 Si tu n'es pas sûr qu'une native, un événement ou une fonction existe, dis-le. Réponds dans la langue de la personne et tutoie-la.`;
 const NO = /(?<![\p{L}\d])(?:nue?s?|nudes?|naked|topless|nudit[eé]|seins? nus?|poitrine nue|porno?\w*|hentai|nsfw|sexe|sexuel\w*|sex(?:y|ual\w*)?|[eé]roti\w+|erotic\w*|lingerie|orgasm\w*|p[eé]nis|vagin\w*|genital\w*|g[eé]nita\w+|strip[- ]?tease\w*|d[eé]shabill\w+|undress\w*|sans v[eê]tements?|without clothes|loli\w*|shota\w*)(?![\p{L}\d])/iu;
-const TINT = { code: ['#ff2436', '#ff8a5c'], image: ['#a03cff', '#ff7ad9'] }, VERSION = '1.9';
+const TINT = { code: ['#ff2436', '#ff8a5c'], image: ['#a03cff', '#ff7ad9'] }, VERSION = '1.10';
 const LOOK = 'Regarde cette image et dis-moi ce que tu vois.';
 // ---------- rangement sur le téléphone ----------
 let settings = { key: '', model: FREE, modelName: '', facts: '', talk: 'fr-FR', read: true, voiceFr: '', name: 'Oryon', clock: true, accent: '#4db8ff', warm: '#ffb02e', paint: '' }; try { settings = { ...settings, ...JSON.parse(localStorage.oryon || '{}') }; } catch { /* premiers pas */ }
@@ -140,7 +140,7 @@ function listen() {
 const ERR = { 400: 'Ce modèle a refusé la demande. Essaie-en un autre dans les réglages.', 401: 'Ta clé OpenRouter est refusée. Vérifie-la dans les réglages.', 402: 'Plus assez de crédit OpenRouter. Choisis un modèle gratuit dans les réglages.', 403: 'Ce modèle refuse la demande, ou ta clé n’y a pas accès.', 404: 'Ce modèle n’est pas disponible, ou il ne lit pas les photos. Choisis « Automatique ».', 429: 'Limite des modèles gratuits atteinte, ou trop de monde. Réessaie dans une minute, sinon demain.' };
 function system(msgs) {
   const asked = fold(msgs.filter((m) => m.role === 'user').slice(-2).map((m) => m.content).join(' ')).replace(/[’']/g, ' '), now = DATED.test(asked) ? ` Nous sommes le ${new Date().toLocaleString('fr-FR', { dateStyle: 'full', timeStyle: 'short' })}, heure du téléphone.` : '';
-  if (at === 'code') return CODE + now; return `Tu es ${settings.name}, un assistant personnel sur téléphone. Réponds dans la langue de la personne. ${TU} ${TON} ${BREF} Si on te demande une traduction, donne d’abord la traduction seule.${now} Tu n’as pas accès à internet : si une information peut avoir changé (horaires, prix, règles de visa), dis de la vérifier.${settings.facts.trim() ? `\n\nCe que tu sais de la personne : ${settings.facts.trim()}` : ''}`;
+  if (at === 'code') return CODE + now; return `Tu es ${settings.name}, un assistant personnel sur téléphone. Réponds dans la langue de la personne. ${TU} ${TON} ${BREF} Les messages dictés peuvent contenir des mots mal entendus : devine ce que la personne a voulu dire grâce au contexte, sans le commenter. Si on te demande une traduction, donne d’abord la traduction seule.${now} Tu n’as pas accès à internet : si une information peut avoir changé (horaires, prix, règles de visa), dis de la vérifier.${settings.facts.trim() ? `\n\nCe que tu sais de la personne : ${settings.facts.trim()}` : ''}`;
 }
 // Ce modèle lit-il les photos ? null si on ne sait pas
 async function sees(id) { if (id === FREE) return true; await loadModels(); const m = all.find((x) => x.id === id); return m ? (m.architecture?.input_modalities || []).includes('image') : null; }
