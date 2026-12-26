@@ -11,7 +11,7 @@ Quand on te demande de modifier le code : réponds par une ou deux phrases, puis
 Quand on te pose une question : explique simplement, avec de courts extraits si besoin.
 Si tu n'es pas sûr qu'une native, un événement ou une fonction existe, dis-le. Réponds dans la langue de la personne et tutoie-la.`;
 const NO = /(?<![\p{L}\d])(?:nue?s?|nudes?|naked|topless|nudit[eé]|seins? nus?|poitrine nue|porno?\w*|hentai|nsfw|sexe|sexuel\w*|sex(?:y|ual\w*)?|[eé]roti\w+|erotic\w*|lingerie|orgasm\w*|p[eé]nis|vagin\w*|genital\w*|g[eé]nita\w+|strip[- ]?tease\w*|d[eé]shabill\w+|undress\w*|sans v[eê]tements?|without clothes|loli\w*|shota\w*)(?![\p{L}\d])/iu;
-const TINT = { code: ['#ff2436', '#ff8a5c'], image: ['#a03cff', '#ff7ad9'] }, VERSION = '1.10';
+const TINT = { code: ['#ff2436', '#ff8a5c'], image: ['#a03cff', '#ff7ad9'] }, VERSION = '1.11';
 const LOOK = 'Regarde cette image et dis-moi ce que tu vois.';
 // ---------- rangement sur le téléphone ----------
 let settings = { key: '', model: FREE, modelName: '', facts: '', talk: 'fr-FR', read: true, voiceFr: '', name: 'Oryon', clock: true, accent: '#4db8ff', warm: '#ffb02e', paint: '' }; try { settings = { ...settings, ...JSON.parse(localStorage.oryon || '{}') }; } catch { /* premiers pas */ }
@@ -234,7 +234,7 @@ document.addEventListener('touchmove', (e) => { if (e.touches.length > 1 && e.ca
   const up = (e) => {
     if (!pts.delete(e.pointerId) || pts.size || !g) return; const q = g; g = null; if (e.type === 'pointercancel' || many) return;
     if (q.moved) { if (q.on && performance.now() - q.t < 60) orb.fling(Math.max(-2500, Math.min(2500, q.vx)), Math.max(-2500, Math.min(2500, q.vy))); return; }
-    document.activeElement?.blur(); const hit = orb.pick(e.clientX, e.clientY); if (!hit) return; if (!hit.centre) scene.go(hit.body); else if (hit.body === 'terre') scene.visit(hit.lat, hit.lon);
+    document.activeElement?.blur(); const hit = orb.pick(e.clientX, e.clientY); if (!hit) return; names.flash(hit.body); if (!hit.centre) scene.go(hit.body); else if (hit.body === 'terre') scene.visit(hit.lat, hit.lon);
   }; addEventListener('pointerup', up); addEventListener('pointercancel', up);
 }
 $('photo').onclick = () => $('file').click(); $('file').onchange = () => { addPhotos($('file').files).then(() => { $('file').value = ''; }); }; $('input').onpaste = (e) => { const f = [...(e.clipboardData?.files || [])].filter((x) => x.type.startsWith('image/')); if (f.length) { e.preventDefault(); addPhotos(f); } };

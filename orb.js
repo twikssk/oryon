@@ -19,7 +19,7 @@ const orb = (() => {
     pause(v) { asleep = v; }, work() {}, async travel(_dir, swap) { swap(); }, get view() { return null; }, mark() { return null; },
     set(s) { if (s.mode) { mode = s.mode; document.body.dataset.mode = mode; if (mode === 'idle' || mode === 'think') level = 0; } if (s.level != null) level = s.level; },
     dim(v) { dimTo = v; },
-    async planet() { return false; }, async car() { return false; }, doors() { return false; }, get vehicle() { return null; }, get body() { return ''; }, async show() { return false; }, marks() {}, drag() {}, fling() {}, zoom() {}, pick() { return null; }, get place() { return null; },
+    async planet() { return false; }, async car() { return false; }, doors() { return false; }, get vehicle() { return null; }, get body() { return ''; }, async show() { return false; }, marks() {}, drag() {}, fling() {}, zoom() {}, pick() { return null; }, at() { return null; }, get place() { return null; },
     get mode() { return mode; },
   };
   if (!gl) { cv.classList.add('flat'); return api; } // pas de carte graphique : simple halo en CSS
@@ -384,19 +384,21 @@ void main(){
   Object.defineProperty(api, 'view', { get: () => (sysTo && focus === 'terre' && held === 'terre' ? { size: cam.size, lat: cam.lat / RAD, lon: ((BODIES.terre.turn / RAD + 540) % 360 + 360) % 360 - 180, busy: !!cam.job || !!goal && !goal.go } : null) });
   // Ville dont le point ou le nom est sous la souris
   api.mark = (x, y) => { if (tagOf < 0.5) return null; for (const m of marks) if (!m.title && m.sx != null && Math.abs(y - m.sy) < 11 && (m.left ? x > m.sx - m.w && x < m.sx + 9 : x > m.sx - 9 && x < m.sx + (m.hid ? 9 : m.w))) return m; return null; };
+  api.at = (n) => { const b = BODIES[n]; return ready() && b?.R > 1 ? { x: b.x / ratio, y: (cv.height - b.y) / ratio, r: b.R / ratio, centre: n === focus } : null; }; // où se trouve un astre à l'écran
   // Ce qu'il y a sous la souris : { body } pour une planète autour, { lat, lon, centre } sur l'astre du milieu
   api.pick = (x, y) => {
     if (onCar()) { const u = Math.min(cv.width * 0.17, cv.height * 0.205) * ride.size; return Math.hypot((x * ratio - cv.width / 2) / (u * 1.9), (cv.height - y * ratio - cv.height * 0.5) / (u * 0.95)) < 1 ? { centre: true, body: 'voiture' } : null; }
     if (!ready()) return null; const px = x * ratio, py = cv.height - y * ratio;
+    let near = null; // d'abord l'astre vraiment sous la souris, sinon le plus proche à quelques pixels
     for (const n of [...NAMES].sort((a, b) => BODIES[b].z - BODIES[a].z)) {
       const b = BODIES[n]; if (!(b.R > 1)) continue; const dx = px - b.x, dy = py - b.y, r = Math.hypot(dx, dy);
-      if (n !== focus) { if (r < Math.max(b.R * 1.15, 15 * ratio)) return { body: n }; continue; }
+      if (n !== focus) { if (r <= b.R) return { body: n }; const gap = r - b.R; if (r < Math.max(b.R * 1.15, 15 * ratio) && (!near || gap < near.gap)) near = { body: n, gap }; continue; }
       if (r > b.R) continue;
       const own = n === held, tilt = b.tilt * (own ? 1 - cam.near : 1), la = own ? cam.lat : 0, cs = Math.cos(tilt), sn = Math.sin(tilt), u = dx / b.R, v = dy / b.R, w = Math.sqrt(Math.max(0, 1 - u * u - v * v));
       const gx = cs * u + sn * v, g1 = -sn * u + cs * v, gy = Math.cos(la) * g1 + Math.sin(la) * w, gz = -Math.sin(la) * g1 + Math.cos(la) * w, lon = (Math.atan2(gx, gz) + b.turn) / RAD;
       return { centre: true, body: n, lat: Math.asin(Math.max(-1, Math.min(1, gy))) / RAD, lon: ((lon + 540) % 360 + 360) % 360 - 180 };
     }
-    return null;
+    return near && { body: near.body };
   };
   function byHand(dt) {
     hand.rest = Math.max(0, hand.rest - dt); hand.busy = Math.max(0, hand.busy - dt); if (cam.job) { cam.want = cam.size; return; }
