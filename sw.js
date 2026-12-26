@@ -1,5 +1,5 @@
 // L'appli s'ouvre même sans réseau : ses fichiers sont gardés sur le téléphone, et remplacés dès qu'une version plus récente arrive.
-const NAME = 'oryon-20', FILES = ['./', 'index.html', 'style.css', 'orb.js', 'scene.js', 'names.js', 'plugins.js', 'need.js', 'projects.js', 'app.js', 'order.js', 'demo.js', 'vendor/marked.umd.js', 'vendor/purify.min.js', 'manifest.webmanifest', 'icon-petit.png', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+const NAME = 'oryon-21', FILES = ['./', 'index.html', 'style.css', 'orb.js', 'scene.js', 'names.js', 'plugins.js', 'need.js', 'projects.js', 'app.js', 'order.js', 'demo.js', 'vendor/marked.umd.js', 'vendor/purify.min.js', 'manifest.webmanifest', 'icon-petit.png', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(NAME).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((n) => n !== NAME).map((n) => caches.delete(n)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {
