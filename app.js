@@ -11,12 +11,12 @@ Quand on te demande de modifier le code : réponds par une ou deux phrases, puis
 Quand on te pose une question : explique simplement, avec de courts extraits si besoin.
 Si tu n'es pas sûr qu'une fonction ou une commande existe, dis-le. Réponds dans la langue de la personne et tutoie-la.`;
 const NO = /(?<![\p{L}\d])(?:nue?s?|nudes?|naked|topless|nudit[eé]|seins? nus?|poitrine nue|porno?\w*|hentai|nsfw|sexe|sexuel\w*|sex(?:y|ual\w*)?|[eé]roti\w+|erotic\w*|lingerie|orgasm\w*|p[eé]nis|vagin\w*|genital\w*|g[eé]nita\w+|strip[- ]?tease\w*|d[eé]shabill\w+|undress\w*|sans v[eê]tements?|without clothes|loli\w*|shota\w*)(?![\p{L}\d])/iu;
-const TINT = { code: ['#ff2436', '#ff8a5c'], image: ['#a03cff', '#ff7ad9'] }, VERSION = '1.21';
+const TINT = { code: ['#ff2436', '#ff8a5c'], image: ['#a03cff', '#ff7ad9'] }, VERSION = '1.22';
 const LOOK = 'Regarde cette image et dis-moi ce que tu vois.';
 // ---------- rangement sur le téléphone ----------
 let settings = { key: '', keys: {}, model: FREE, modelName: '', facts: '', web: false, talk: 'fr-FR', read: true, voiceFr: '', name: 'Oryon', clock: true, accent: '#4db8ff', warm: '#ffb02e', paint: '' }; try { settings = { ...settings, ...JSON.parse(localStorage.oryon || '{}') }; } catch { /* premiers pas */ }
 const keep = () => { try { localStorage.oryon = JSON.stringify(settings); } catch { hint('Impossible d’enregistrer les réglages.'); } };
-const db = new Promise((ok, no) => { const r = indexedDB.open('oryon', 3); r.onupgradeneeded = () => { for (const n of ['chats', 'images', 'projets']) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n, { keyPath: 'id' }); }; r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+const db = new Promise((ok, no) => { const r = indexedDB.open('oryon', 4); r.onupgradeneeded = () => { for (const n of ['chats', 'images', 'projets', 'prods', 'sons']) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n, { keyPath: 'id' }); }; r.onsuccess = () => { r.result.onversionchange = () => r.result.close(); ok(r.result); }; r.onerror = () => no(r.error); });
 const store = async (mode, f, box = 'chats') => { const t = (await db).transaction(box, mode), r = f(t.objectStore(box)); return new Promise((ok, no) => { t.oncomplete = () => ok(r?.result); t.onerror = t.onabort = () => no(t.error); }); };
 const save = (c) => store('readwrite', (s) => s.put(c)).catch((e) => { console.error(e); hint('Le téléphone n’a plus de place pour cette discussion.'); });
 let at = 'chat', chats = [], current = null, busy = null, photos = [], voice = false;
@@ -81,10 +81,10 @@ const clockOf = (at) => { const d = new Date(at), today = new Date().toDateStrin
 function open(c) { if (busy) return drawer(false); hush(); drawer(false); const v = c.kind === 'code' ? 'code' : 'chat'; if (v !== at) return go(v, c); current = c; draw(); }
 // ---------- les trois espaces, comme sur PC ----------
 function sphere() {
-  orb.color(settings.accent, settings.warm); if (at === 'chat') { orb.work(null); return orb.dim(current ? 0.09 : 1); }
+  orb.color(settings.accent, settings.warm); if (at === 'chat') { orb.work(null); return orb.dim(current ? 0.09 : 1); } if (at === 'prod') { orb.work(null); return orb.dim(0.07); }
   const b = $(at === 'code' ? 'stage' : 'canvas').getBoundingClientRect(), quiet = at === 'code' ? !!current : !!shown && !painting; orb.work({ x: b.left + b.width / 2, y: b.top + b.height * (at === 'code' ? 0.4 : 0.5), r: Math.max(40, Math.min(b.width * 0.3, b.height * 0.3)), dim: quiet ? (at === 'code' ? 0.085 : 0.3) : 1, tint: TINT[at] });
 }
-const ORDER = ['chat', 'code', 'image'], PARTS = '#hud,#top,#spaces,#stage,#bar,#under,#paint'; let moving = false;
+const ORDER = ['chat', 'code', 'image', 'prod'], PARTS = '#hud,#top,#spaces,#stage,#bar,#under,#paint,#beats'; let moving = false;
 // ---------- planètes et pays, comme sur PC ----------
 const AWAY = /^(?:enleve|retire|cache|ferme|fais disparaitre|supprime)[rsz]? (?:la |cette |les |le )?(?:planetes?|globe|carte|pays)\b/, wish = (t) => (orb.body && AWAY.test(fold(t)) ? { body: '', alone: true } : scene.order(t));
 const calmSky = () => { if (orb.body) { scene.go(''); } };
@@ -95,8 +95,10 @@ async function plugTalk(text, o) {
   if (!current) { current = { id: crypto.randomUUID(), title: text.slice(0, 50), at: Date.now(), messages: [], ...projects.born() }; chats.push(current); } const c = current, reply = { role: 'assistant', content: '' }; c.messages.push({ role: 'user', content: text }, reply); draw(); fill($('messages').lastElementChild, reply, true);
   reply.content = String(await plugins.run(o)); reply.via = `Raccourci ${o.name}`; c.at = Date.now(); if (current === c) { fill($('messages').lastElementChild, reply); down(); } save(c); if (aloud) speak(reply.content, $('messages').lastElementChild?.querySelector('.hear'));
 }
+const PROD = /^(?:(?:oryon|ok|stp|tu peux(?: me)?|je veux(?: que tu)?) )*(?:(?:me )?(?:fais|fait|faire|fasses|cree|creer|compose|composer|genere)(?:[- ]moi)?|ouvre|va dans) .{0,30}\b(?:prods?|instru|instrumentale?|beats?|type beat)\b/;
+const forProd = (t) => PROD.test(fold(t)) && !/\b(?:paroles?|comment|pourquoi|description|titre|logo|pochette|image|liste|conseils?|texte|couplet)\b|\?/.test(fold(t));
 async function space(text) { // vrai si la phrase ne demandait rien d'autre
-  const o = at === 'chat' && !photos.length && wish(text); if (!o) return false;
+  if (at === 'chat' && !photos.length && forProd(text)) { voice = false; go('prod', null, text); return true; } const o = at === 'chat' && !photos.length && wish(text); if (!o) return false;
   if (o.plugin) { plugTalk(text, o); return true; }
   if (o.demo != null) { voice = false; if (o.demo) demo.start(); else demo.stop(); return true; }
   if (o.car) { if (!o.alone) return false; hint('Les voitures en 3D sont seulement sur ton PC.'); return true; }
@@ -106,11 +108,11 @@ async function space(text) { // vrai si la phrase ne demandait rien d'autre
   let say = ''; try { say = await scene.apply(o); } catch (e) { console.error(e); say = 'Je n’arrive pas à les afficher. Vérifie ton réseau.'; }
   if (o.alone) { hint(say || ''); if (say && said) speak(say); } else hint(''); return !!o.alone;
 }
-async function go(name, chat = null) {
-  if (moving || busy || painting) return hint('Attends la fin de la réponse, ou arrête-la.'); if (name === at) return; moving = true; hush(); calmSky(); drawer(false); document.activeElement?.blur(); const side = Math.sign(ORDER.indexOf(name) - ORDER.indexOf(at)), slide = (a, b, x, y, o) => document.querySelectorAll(PARTS).forEach((n) => n.animate([{ opacity: a, translate: x + 'px' }, { opacity: b, translate: y + 'px' }], o));
+async function go(name, chat = null, ask = '') {
+  if (moving || busy || painting) return hint('Attends la fin de la réponse, ou arrête-la.'); if (name === at) return; moving = true; if (at === 'prod') { beats.leave(); orb.pause(false); } hush(); calmSky(); drawer(false); document.activeElement?.blur(); const side = Math.sign(ORDER.indexOf(name) - ORDER.indexOf(at)), slide = (a, b, x, y, o) => document.querySelectorAll(PARTS).forEach((n) => n.animate([{ opacity: a, translate: x + 'px' }, { opacity: b, translate: y + 'px' }], o));
   slide(1, 0, 0, -side * 60, { duration: 380, easing: 'ease-in', fill: 'forwards' });
   await orb.travel(side, () => { at = name; orb.work(null); document.body.className = document.body.className.replace(/\bin-\w+/g, '').trim() + ' in-' + name; document.querySelectorAll('#spaces [data-view]').forEach((b) => b.toggleAttribute('data-on', b.dataset.view === name)); current = chat; $('input').placeholder = name === 'code' ? 'Que veux-tu coder ?' : 'ou écris ici'; document.querySelectorAll(PARTS).forEach((n) => n.getAnimations().forEach((x) => x.effect?.getTiming().fill === 'forwards' && x.cancel())); slide(0, 1, side * 60, 0, { duration: 520, easing: 'cubic-bezier(.15,.8,.3,1)', fill: 'backwards' }); draw(); if (name === 'image') paintIn(); });
-  moving = false; sphere();
+  moving = false; sphere(); if (name === 'prod') { setTimeout(() => { if (at === 'prod' && !moving) orb.pause(true); }, 900); beats.enter(ask); }
 }
 function drawer(open) { picked = opened = null; if (open) { $('find').value = ''; list(); document.activeElement?.blur(); } document.body.classList.toggle('drawer', open); $('drawer').inert = !open; $('shade').hidden = !open; }
 // ---------- photos ----------
@@ -178,7 +180,7 @@ async function answer(search) {
   busy = null; c.at = Date.now(); orb.set({ mode: 'idle' }); if (current === c) { fill(node, reply); down(); } refresh(); await save(c); if (aloud && reply.content && !reply.error) speak(reply.content, node.querySelector('.hear'));
 }
 async function send() {
-  if (busy) return busy.abort(); const text = $('input').value.trim(); if ((!text && !photos.length) || moving) return; if (text && wish(text)?.alone && at === 'chat' && !photos.length) { $('input').value = ''; grow(); $('input').blur(); if (await space(text)) return; $('input').value = text; } else if (text && anyKey()) space(text);
+  if (busy) return busy.abort(); const text = $('input').value.trim(); if ((!text && !photos.length) || moving) return; if (text && at === 'chat' && !photos.length && (forProd(text) || wish(text)?.alone)) { $('input').value = ''; grow(); $('input').blur(); if (await space(text)) return; $('input').value = text; } else if (text && anyKey()) space(text);
   if (!anyKey()) return needKey(); hush(); hint('');
   if (!current) { current = { id: crypto.randomUUID(), title: text.slice(0, 50) || 'Photo', at: Date.now(), messages: [], ...(at === 'code' ? { kind: 'code' } : projects.born()) }; chats.push(current); }
   current.messages.push({ role: 'user', content: text, ...(photos.length && { images: photos }) }); photos = []; thumbs(); $('input').value = ''; grow(); save(current); answer();
@@ -269,7 +271,7 @@ $('goList').onclick = () => drawer(true); $('dClose').onclick = $('shade').oncli
 const vv = globalThis.visualViewport, root = document.documentElement.style, alone = navigator.standalone === true;
 // Installée, iOS n'affiche rien dans une bande tout en bas (de la hauteur de la barre d'état). On reste donc dans la partie visible, et cette bande sert déjà de marge.
 const fit = () => { if (vv.scale > 1.01) return; const open = innerHeight - vv.height < 120, lost = Math.max(screen.width, screen.height) - vv.height; if (open) { document.body.classList.toggle('short', alone && innerWidth < innerHeight && lost > 20 && lost < 100); root.setProperty('--full', Math.round(vv.height) + 'px'); } root.setProperty('--h', Math.round(vv.height) + 'px'); document.body.classList.toggle('keys', innerHeight - vv.height > 120); scrollTo(0, 0); if (document.activeElement === $('input')) down(); }; if (vv) { vv.addEventListener('resize', () => { fit(); setTimeout(sphere, 60); }); vv.addEventListener('scroll', () => scrollTo(0, 0)); fit(); }
-const phone = /iPhone|iPad|iPod/.test(navigator.userAgent), installed = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; if (phone && !installed) $('install').hidden = false; $('skip').onclick = () => { $('install').hidden = true; };
+const phone = /iPhone|iPad|iPod/.test(navigator.userAgent), installed = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; const droid = /Android/.test(navigator.userAgent); if (droid) document.body.classList.add('droid'); let ask2 = null; addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); ask2 = e; $('put').hidden = false; }); $('put').onclick = async () => { ask2?.prompt(); const r = await ask2?.userChoice; if (r?.outcome === 'accepted') $('install').hidden = true; }; if ((phone || droid) && !installed) $('install').hidden = false; $('skip').onclick = () => { $('install').hidden = true; };
 (async () => { try { chats = await store('readonly', (s) => s.getAll()) || []; } catch { hint('Les discussions ne peuvent pas être gardées ici (navigation privée ?).', 0); } $('bar').before(projects.tag); await projects.use({ load: async () => (await store('readonly', (s) => s.getAll(), 'projets')) || [], save: (l) => store('readwrite', (s) => { s.clear(); for (const p of l) s.put(p); }, 'projets'), chats: () => chats, current: () => (at === 'chat' ? current : null), title: titleOf, at: (c) => c.at || 0, keep: save, open, fresh, busy: () => !!busy,
   pdf: async (buf) => { const lib = await import('./vendor/pdf.min.js'); lib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js'; const doc = await lib.getDocument({ data: buf, isEvalSupported: false, disableFontFace: true, verbosity: 0 }).promise; let out = ''; for (let i = 1; i <= Math.min(doc.numPages, 400) && out.length < 4e5; i++) { const t = await (await doc.getPage(i)).getTextContent(); out += t.items.map((x) => (x.str || '') + (x.hasEOL ? '\n' : '')).join('') + '\n\n'; } await doc.destroy(); return out; } });
-  document.body.classList.add('in-chat'); apply(); pickName(); tick(); draw(); navigator.storage?.persist?.().catch(() => {}); navigator.serviceWorker?.register('sw.js').catch(() => {}); if (!anyKey() && $('install').hidden) hint('Pour commencer, touche la puce à droite et ajoute ta clé.', 0); })();
+  document.body.classList.add('in-chat'); apply(); pickName(); tick(); draw(); navigator.storage?.persist?.().catch(() => {}); navigator.serviceWorker?.register('sw.js').then((r) => r.update()).catch(() => {}); if (!anyKey() && $('install').hidden) hint('Pour commencer, touche la puce à droite et ajoute ta clé.', 0); })();
