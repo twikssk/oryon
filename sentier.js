@@ -7,6 +7,7 @@ const sentier = (() => {
   const TILES = {
     topo: { max: 17, url: (z, x, y) => `https://${'abc'[(x + y) % 3]}.tile.opentopomap.org/${z}/${x}/${y}.png`, by: 'Carte : © OpenStreetMap, SRTM, © OpenTopoMap (CC BY-SA)' },
     ign: { max: 18, url: (z, x, y) => `https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&STYLE=normal&FORMAT=image/png&TILEMATRIXSET=PM&TILEMATRIX=${z}&TILEROW=${y}&TILECOL=${x}`, by: 'Carte : © IGN' },
+    libre: { max: 17, url: () => '', by: 'OpenFreeMap © OpenMapTiles © OpenStreetMap · LINZ, SRTM' },
     photo: { max: 18, url: (z, x, y) => `https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&FORMAT=image/jpeg&TILEMATRIXSET=PM&TILEMATRIX=${z}&TILEROW=${y}&TILECOL=${x}`, by: 'Photos : © IGN' },
   };
   const tile = (k, z, x, y) => (Object.hasOwn(TILES, k) && [z, x, y].every(Number.isInteger) && z >= 0 && z <= TILES[k].max && x >= 0 && y >= 0 && x < 2 ** z && y < 2 ** z ? TILES[k].url(z, x, y) : '');
