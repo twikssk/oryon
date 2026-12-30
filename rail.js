@@ -1,0 +1,16 @@
+// La colonne d'icônes : on garde celles qui servent le plus, les autres sont rangées dans « Plus », avec leur nom.
+// Le choix ne change qu'à l'ouverture de l'appli, pour que rien ne bouge sous le doigt.
+globalThis.rail = (() => {
+  const nav = document.getElementById('top'), PC = /Electron/.test(navigator.userAgent); if (!nav) return null; const CHOIX = (PC ? ['goCode', 'goImages', 'goProd', 'goRando', 'goModels', 'goProjects'] : ['goCode', 'goImages', 'goRando', 'goProd', 'goModels', 'goProjects']).filter((id) => document.getElementById(id) && (PC || id !== 'goModels')), GARDE = PC ? 4 : 3; // sur téléphone, la puce des modèles reste : c'est là qu'on met sa clé
+  if (CHOIX.length <= GARDE) return null;
+  let vu = {}; try { vu = JSON.parse(localStorage.railVu || '{}') || {}; } catch { /* rien encore */ } const compte = (id) => { vu[id] = (vu[id] || 0) + 1; if (vu[id] > 400) for (const k in vu) vu[k] = Math.round(vu[k] / 2); try { localStorage.railVu = JSON.stringify(vu); } catch { /* sans importance */ } };
+  const assez = Object.values(vu).reduce((a, b) => a + b, 0) >= 12, tri = assez ? [...CHOIX].sort((a, b) => (vu[b] || 0) - (vu[a] || 0) || CHOIX.indexOf(a) - CHOIX.indexOf(b)) : CHOIX, range = CHOIX.filter((id) => !tri.slice(0, GARDE).includes(id));
+  const nom = (b) => b.getAttribute('aria-label') || b.textContent.trim(), menu = document.createElement('div'), plus = document.createElement('button'); menu.id = 'railMenu'; menu.setAttribute('role', 'menu'); menu.hidden = true;
+  plus.type = 'button'; plus.id = 'goPlus'; plus.setAttribute('aria-label', 'Plus'); plus.setAttribute('aria-haspopup', 'menu'); plus.setAttribute('aria-expanded', 'false'); plus.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.500" fill="currentColor"/><circle cx="12" cy="12" r="1.500" fill="currentColor"/><circle cx="19" cy="12" r="1.500" fill="currentColor"/></svg>';
+  const ferme = () => { if (menu.hidden) return; menu.hidden = true; plus.setAttribute('aria-expanded', 'false'); };
+  for (const id of range) { const b = document.getElementById(id); b.classList.add('range'); const l = document.createElement('button'); l.type = 'button'; l.setAttribute('role', 'menuitem'); const i = b.querySelector('svg')?.cloneNode(true); if (i) l.append(i); l.append(nom(b)); l.onclick = () => { ferme(); b.click(); }; menu.append(l); }
+  for (const id of CHOIX) document.getElementById(id).addEventListener('click', () => compte(id));
+  plus.onclick = (e) => { e.stopPropagation(); const o = menu.hidden; menu.hidden = !o; plus.setAttribute('aria-expanded', String(o)); if (o) { const r = plus.getBoundingClientRect(); menu.style.top = Math.min(r.top, innerHeight - menu.offsetHeight - 16) + 'px'; menu.style.right = innerWidth - r.left + 10 + 'px'; menu.firstChild?.focus({ preventScroll: true }); } };
+  document.addEventListener('pointerdown', (e) => { if (!menu.contains(e.target) && !plus.contains(e.target)) ferme(); }); document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.hidden) { ferme(); plus.focus(); } });
+  const avant = document.getElementById('goList'); avant && avant.parentNode === nav ? avant.before(plus) : nav.append(plus); document.body.append(menu); return { range, ferme };
+})();
