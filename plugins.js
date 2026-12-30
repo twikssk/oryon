@@ -10,11 +10,11 @@ globalThis.plugins = (() => {
   function order(text) {
     if (!host || !text || text.length > 200) return null; const n = flat(text), bare = n.replace(polite, '').replace(new RegExp(TAIL), '');
     for (const s of mine()) if (phrases(s).some((p) => p === n || p === bare)) return { plugin: 'raccourci', arg: s, name: s.name, alone: true };
-    return null;
+    return globalThis.distance?.order(text) || null;
   }
   // Renvoie le texte de la réponse, ou { ask } quand le raccourci est une demande pour l'IA
   async function run(o) {
-    const s = o.arg; if (s.kind === 'ask') return { ask: s.target }; return (await host.launch(s)) || `C’est ouvert : ${s.name}.`;
+    if (o.plugin === 'distance') return globalThis.distance.run(o.arg); const s = o.arg; if (s.kind === 'ask') return { ask: s.target }; return (await host.launch(s)) || `C’est ouvert : ${s.name}.`;
   }
   // ---------- rubrique des réglages ----------
   const el = (t, c = '', x = '') => { const n = document.createElement(t); if (c) n.className = c; if (x) n.textContent = x; return n; };

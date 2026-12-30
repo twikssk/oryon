@@ -7,7 +7,7 @@ const projects = (() => {
   const PER = 300000, TOTAL = 1200000; // caractères gardés, par fichier et par projet
   let host = null, list = [], active = '', view = '', choosing = null, sure = false, msg = '', saving = 0;
   const get = (id) => list.find((p) => p.id === id), inside = (p) => host.chats().filter((c) => c.project === p.id && c.id !== 'demo').sort((a, b) => host.at(b) - host.at(a)), size = (p) => p.files.reduce((n, f) => n + f.text.length, 0);
-  const keep = (now) => { clearTimeout(saving); const f = () => Promise.resolve(host.save(list)).catch((e) => { console.error(e); msg = 'Impossible d’enregistrer : il n’y a plus de place.'; paint(); }); now ? f() : saving = setTimeout(f, 400); };
+  const keep = (now) => { clearTimeout(saving); const f = () => Promise.resolve(host.save(list)).then(() => globalThis.sync?.touche()).catch((e) => { console.error(e); msg = 'Impossible d’enregistrer : il n’y a plus de place.'; paint(); }); now ? f() : saving = setTimeout(f, 400); };
   // ---------- lire un fichier ----------
   async function docx(buf) { // un .docx est un zip : on y prend le texte de word/document.xml
     const v = new DataView(buf), u8 = new Uint8Array(buf); let e = u8.length - 22; while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--; if (e < 0) throw new Error('zip');
@@ -73,6 +73,7 @@ const projects = (() => {
   function paint() { const p = get(view), y = box.scrollTop; box.replaceChildren(...(p ? detail(p) : home())); box.scrollTop = y; }
   return {
     async use(h) { host = h; try { list = (await h.load()) || []; } catch (e) { console.error(e); } sync(); }, tag, show: () => { choosing = null; show(); }, choose(c) { choosing = c; show(); }, context, sync, leave() { active = ''; }, name: (c) => get(c.project)?.name || '',
+    all: () => list, merge(put, del) { for (const p of put) { const i = list.findIndex((x) => x.id === p.id); if (i >= 0) list[i] = p; else list.push(p); } list = list.filter((p) => !del.includes(p.id)); if (!get(active)) active = ''; Promise.resolve(host.save(list)).catch(console.error); host.refresh?.(); sync(); if (box.open && !box.contains(document.activeElement)) paint(); },
     born: () => (get(active) ? { project: active } : {}), // une discussion qui commence rejoint le projet ouvert
   };
 })();
