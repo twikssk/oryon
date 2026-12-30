@@ -11,7 +11,7 @@ Quand on te demande de modifier le code : réponds par une ou deux phrases, puis
 Quand on te pose une question : explique simplement, avec de courts extraits si besoin.
 Si tu n'es pas sûr qu'une fonction ou une commande existe, dis-le. Réponds dans la langue de la personne et tutoie-la.`;
 const NO = /(?<![\p{L}\d])(?:nue?s?|nudes?|naked|topless|nudit[eé]|seins? nus?|poitrine nue|porno?\w*|hentai|nsfw|sexe|sexuel\w*|sex(?:y|ual\w*)?|[eé]roti\w+|erotic\w*|lingerie|orgasm\w*|p[eé]nis|vagin\w*|genital\w*|g[eé]nita\w+|strip[- ]?tease\w*|d[eé]shabill\w+|undress\w*|sans v[eê]tements?|without clothes|loli\w*|shota\w*)(?![\p{L}\d])/iu;
-const TINT = { code: ['#ff2436', '#ff8a5c'], image: ['#a03cff', '#ff7ad9'] }, VERSION = '1.33';
+const TINT = { code: ['#ff2436', '#ff8a5c'], image: ['#a03cff', '#ff7ad9'] }, VERSION = '1.34';
 const LOOK = 'Regarde cette image et dis-moi ce que tu vois.';
 // ---------- rangement sur le téléphone ----------
 let settings = { key: '', keys: {}, model: FREE, modelName: '', facts: '', web: false, talk: 'fr-FR', read: true, voiceFr: '', name: 'Oryon', clock: true, accent: '#4db8ff', warm: '#ffb02e', paint: '' }; try { settings = { ...settings, ...JSON.parse(localStorage.oryon || '{}') }; } catch { /* premiers pas */ }
@@ -276,3 +276,5 @@ const phone = /iPhone|iPad|iPod/.test(navigator.userAgent), droid = /Android/.te
 (async () => { try { chats = await store('readonly', (s) => s.getAll()) || []; } catch { hint('Les discussions ne peuvent pas être gardées ici (navigation privée ?).', 0); } $('bar').before(projects.tag); await projects.use({ load: async () => (await store('readonly', (s) => s.getAll(), 'projets')) || [], save: (l) => store('readwrite', (s) => { s.clear(); for (const p of l) s.put(p); }, 'projets'), chats: () => chats, current: () => (at === 'chat' ? current : null), title: titleOf, at: (c) => c.at || 0, keep: save, open, fresh, busy: () => !!busy,
   pdf: async (buf) => { const lib = await import('./vendor/pdf.min.js'); lib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js'; const doc = await lib.getDocument({ data: buf, isEvalSupported: false, disableFontFace: true, verbosity: 0 }).promise; let out = ''; for (let i = 1; i <= Math.min(doc.numPages, 400) && out.length < 4e5; i++) { const t = await (await doc.getPage(i)).getTextContent(); out += t.items.map((x) => (x.str || '') + (x.hasEOL ? '\n' : '')).join('') + '\n\n'; } await doc.destroy(); return out; } });
   document.body.classList.add('in-chat'); apply(); pickName(); tick(); draw(); navigator.storage?.persist?.().catch(() => {}); sync.start(); navigator.serviceWorker?.register('sw.js').then((r) => r.update()).catch(() => {}); if (!anyKey() && !accueil.cle()) hint('Pour commencer, touche la puce à droite et ajoute ta clé.', 0); })();
+
+$('sSignale').onclick = () => { $('settings').close(); signale.ouvre(() => ({ version: `${VERSION} (téléphone)`, modele: settings?.model || '' })); };
