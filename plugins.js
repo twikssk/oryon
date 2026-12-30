@@ -10,7 +10,7 @@ globalThis.plugins = (() => {
   function order(text) {
     if (!host || !text || text.length > 200) return null; const n = flat(text), bare = n.replace(polite, '').replace(new RegExp(TAIL), '');
     for (const s of mine()) if (phrases(s).some((p) => p === n || p === bare)) return { plugin: 'raccourci', arg: s, name: s.name, alone: true };
-    return globalThis.meteo?.order(text) || globalThis.distance?.order(text) || null;
+    const p = globalThis.parler?.lis(text); if (p?.libre) return null; const t = p?.t || text; return globalThis.meteo?.order(t) || globalThis.distance?.order(t) || null;
   }
   // Renvoie le texte de la réponse, ou { ask } quand le raccourci est une demande pour l'IA
   async function run(o) {
