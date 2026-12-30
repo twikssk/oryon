@@ -54,5 +54,13 @@ globalThis.distance = (() => {
       if (!r) return `${title} : ${oiseau}. ${vol < 4.5e6 ? 'Je n’ai pas réussi à calculer le trajet par la route.' : 'C’est trop loin pour un trajet par la route.'}`; return `${title} : environ **${num(r.m)}** ${o.mode === 'car' ? `par la route, soit ${dur(r.s)} en voiture sans compter les bouchons` : `${o.mode === 'foot' ? 'à pied' : 'à vélo'}, soit ${dur(r.s)} sans les pauses`}. Et ${oiseau}.${note}`;
     } catch (e) { console.error('distance', e); return 'Je n’arrive pas à calculer la distance : la carte ne répond pas. Vérifie ta connexion et redemande.'; }
   }
-  return { order, run, lire, doute, comprend, trouve, ici: () => point('ici'), retiens(p) { try { localStorage.randoIci = JSON.stringify({ name: p.n, lat: p.y, lon: p.x }); } catch { /* pas retenue */ } } };
+  // Une distance donnée par le modèle : on la compare à la carte, et on corrige si elle est vraiment fausse
+  const MOT = "\\p{Lu}[\\p{L}’'-]*", LIEU2 = `(?:(?:La|Le|Les) )?${MOT}(?:(?: (?:de|du|des|la|le|les|aux|sur|en|sous|lès))* ${MOT}){0,4}`, KM = '(?:à )?(?:environ |près de |à peu près |quelque |seulement |juste |plus de |moins de |~ ?)*(\\d{1,3}(?:[  ]\\d{3})*|\\d+)(?:[,.]\\d+)? ?(?:km|kilomètres)';
+  const DITS = [[new RegExp(`(${LIEU2}) (?:est|se trouve|se situe|n’est qu|n'est qu)(?:['’e])? ?(?:situé[e]? )?${KM}(?: [\\p{Ll}’']+){0,4}? (?:de |d['’]|du )(${LIEU2}|chez toi|toi|ta position)`, 'u'), 1, 3, 2], [new RegExp(`(?:[Ee]ntre|[Dd]e|[Dd]epuis) (${LIEU2}) (?:et|à|jusqu['’]à) (${LIEU2})[^.\\n]{0,45}? ${KM}`, 'u'), 1, 2, 3]];
+  async function verifie(texte) {
+    const t = String(texte || '').replace(/\*\*/g, ''); if (t.length > 6000 || !/\d ?(?:km|kilomètres)/.test(t)) return ''; for (const [r, x, y, k] of DITS) { const m = t.match(r); if (!m) continue; const dit = +m[k].replace(/\D/g, ''), a = m[x].replace(/^(?:Oui|Non|Alors|Donc|Et) /, ''), b = m[y]; if (!(dit > 0)) continue;
+      const [A, B] = await Promise.all([a, b].map((n) => (/toi|position/.test(n) ? point('ici') : trouve(n)).catch(() => null))); if (!A || !B || !/toi|position/.test(b) && !SURE(B, b) || !SURE(A, a)) continue; const vol = sentier.metres([A.x, A.y], [B.x, B.y]) / 1000; if (vol < 3 || vol > 4500) continue; if (dit >= vol * 0.85 && dit <= vol * 1.9 + 5) continue;
+      const v = await route('car', [A.x, A.y], [B.x, B.y]).catch(() => null); if (v && dit >= v.m / 1300 && dit <= v.m / 750) continue; return `**Je corrige avec la carte** : ${A.n} → ${B.n}, c’est ${v ? `environ ${num(v.m)} par la route, soit ${dur(v.s)} en voiture` : `${num(vol * 1000)} à vol d’oiseau`}, pas ${dit} km.`; } return '';
+  }
+  return { order, run, lire, verifie, doute, comprend, trouve, ici: () => point('ici'), retiens(p) { try { localStorage.randoIci = JSON.stringify({ name: p.n, lat: p.y, lon: p.x }); } catch { /* pas retenue */ } } };
 })();
