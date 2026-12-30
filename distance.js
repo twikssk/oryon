@@ -54,5 +54,5 @@ globalThis.distance = (() => {
       if (!r) return `${title} : ${oiseau}. ${vol < 4.5e6 ? 'Je n’ai pas réussi à calculer le trajet par la route.' : 'C’est trop loin pour un trajet par la route.'}`; return `${title} : environ **${num(r.m)}** ${o.mode === 'car' ? `par la route, soit ${dur(r.s)} en voiture sans compter les bouchons` : `${o.mode === 'foot' ? 'à pied' : 'à vélo'}, soit ${dur(r.s)} sans les pauses`}. Et ${oiseau}.${note}`;
     } catch (e) { console.error('distance', e); return 'Je n’arrive pas à calculer la distance : la carte ne répond pas. Vérifie ta connexion et redemande.'; }
   }
-  return { order, run, lire, doute, comprend };
+  return { order, run, lire, doute, comprend, trouve, ici: () => point('ici'), retiens(p) { try { localStorage.randoIci = JSON.stringify({ name: p.n, lat: p.y, lon: p.x }); } catch { /* pas retenue */ } } };
 })();
