@@ -1,6 +1,6 @@
 // Randonnées sur téléphone : les mêmes écrans que sur PC (rando.js, sentier.js), mais le téléphone parle lui-même aux services ouverts, et sait où tu es.
 globalThis.randoFond = (() => {
-  const GEO = 'https://geocoding-api.open-meteo.com/v1/search', WIKI = 'https://fr.wikipedia.org/w/api.php', get = async (u) => { const r = await fetch(u, { signal: AbortSignal.timeout(9000) }); if (!r.ok) throw new Error('réponse ' + r.status); return r.json(); }, flat = (t) => sentier.plat(t).replace(/[^a-z0-9]+/g, ' ').trim(), spot = (e) => ({ p: [e.coords.longitude, e.coords.latitude], r: e.coords.accuracy || 30 });
+  const GEO = 'https://geocoding-api.open-meteo.com/v1/search', WIKI = 'https://fr.wikipedia.org/w/api.php', get = async (u) => { const r = await fetch(u, { signal: AbortSignal.timeout(9000) }); if (!r.ok) throw new Error('réponse ' + r.status); return r.json(); }, flat = (t) => sentier.plat(t).replace(/[^a-z0-9]+/g, ' ').trim(), spot = (e) => ({ p: [e.coords.longitude, e.coords.latitude], r: e.coords.accuracy || 30, h: e.coords.speed > 0.6 && Number.isFinite(e.coords.heading) ? e.coords.heading : null, v: e.coords.speed || 0, alt: Number.isFinite(e.coords.altitude) ? e.coords.altitude : null });
   const why = (e) => (e.code === 1 ? 'Ta position est bloquée. Autorise-la dans les réglages du téléphone, pour le navigateur ou pour Oryon.' : 'Je ne trouve pas ta position. Essaie dehors, à découvert.');
   return {
     tel: true, call: (a, ...v) => sentier[a](...v), lien: (u) => { window.open(u, '_blank', 'noopener'); },
