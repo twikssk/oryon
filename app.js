@@ -11,7 +11,7 @@ Quand on te demande de modifier le code : réponds par une ou deux phrases, puis
 Quand on te pose une question : explique simplement, avec de courts extraits si besoin.
 Si tu n'es pas sûr qu'une fonction ou une commande existe, dis-le. Réponds dans la langue de la personne et tutoie-la.`;
 const NO = /(?<![\p{L}\d])(?:nue?s?|nudes?|naked|topless|nudit[eé]|seins? nus?|poitrine nue|porno?\w*|hentai|nsfw|sexe|sexuel\w*|sex(?:y|ual\w*)?|[eé]roti\w+|erotic\w*|lingerie|orgasm\w*|p[eé]nis|vagin\w*|genital\w*|g[eé]nita\w+|strip[- ]?tease\w*|d[eé]shabill\w+|undress\w*|sans v[eê]tements?|without clothes|loli\w*|shota\w*)(?![\p{L}\d])/iu;
-const TINT = { code: ['#ff2436', '#ff8a5c'], image: ['#a03cff', '#ff7ad9'] }, VERSION = '1.23';
+const TINT = { code: ['#ff2436', '#ff8a5c'], image: ['#a03cff', '#ff7ad9'] }, VERSION = '1.24';
 const LOOK = 'Regarde cette image et dis-moi ce que tu vois.';
 // ---------- rangement sur le téléphone ----------
 let settings = { key: '', keys: {}, model: FREE, modelName: '', facts: '', web: false, talk: 'fr-FR', read: true, voiceFr: '', name: 'Oryon', clock: true, accent: '#4db8ff', warm: '#ffb02e', paint: '' }; try { settings = { ...settings, ...JSON.parse(localStorage.oryon || '{}') }; } catch { /* premiers pas */ }
@@ -96,9 +96,10 @@ async function plugTalk(text, o) {
   const r = await plugins.run(o); if (r?.ask) { c.messages.splice(-1); save(c); if (!anyKey()) return needKey(); voice = aloud; return answer(); } reply.content = String(r); reply.via = o.meta || `Raccourci ${o.name}`; c.at = Date.now(); if (current === c) { fill($('messages').lastElementChild, reply); down(); } save(c); if (aloud) speak(reply.content, $('messages').lastElementChild?.querySelector('.hear'));
 }
 const PROD = /^(?:(?:oryon|ok|stp|tu peux(?: me)?|je veux(?: que tu)?) )*(?:(?:me )?(?:fais|fait|faire|fasses|cree|creer|compose|composer|genere)(?:[- ]moi)?|ouvre|va dans) .{0,30}\b(?:prods?|instru|instrumentale?|beats?|type beat)\b/;
-const forProd = (t) => PROD.test(fold(t)) && !/\b(?:paroles?|comment|pourquoi|description|titre|logo|pochette|image|liste|conseils?|texte|couplet)\b|\?/.test(fold(t));
+const STUDIO = /^(?:(?:oryon|ok|stp|tu peux|je veux) )*(?:ouvre|ouvrir|lance|affiche|va dans)(?: (?:le|la|les|mon|mes|onglet))* (?:studio|prods?)(?: stp)?$/;
+const forProd = (t) => (PROD.test(fold(t)) || STUDIO.test(fold(t))) && !/\b(?:paroles?|comment|pourquoi|description|titre|logo|pochette|image|liste|conseils?|texte|couplet)\b|\?/.test(fold(t));
 async function space(text) { // vrai si la phrase ne demandait rien d'autre
-  if (at === 'chat' && !photos.length && forProd(text)) { voice = false; go('prod', null, text); return true; } const walk = at === 'chat' && !photos.length && rando.order(text); if (walk) { const aloud = voice && settings.read; voice = false; const s = await rando.run(walk); if (aloud && s) speak(s); return true; } const o = at === 'chat' && !photos.length && wish(text); if (!o) return false;
+  if (at === 'chat' && !photos.length && forProd(text)) { voice = false; STUDIO.test(fold(text)) ? go('prod') : go('prod', null, text); return true; } const walk = at === 'chat' && !photos.length && rando.order(text); if (walk) { const aloud = voice && settings.read; voice = false; const s = await rando.run(walk); if (aloud && s) speak(s); return true; } const o = at === 'chat' && !photos.length && wish(text); if (!o) return false;
   if (o.plugin) { plugTalk(text, o); return true; }
   if (o.demo != null) { voice = false; if (o.demo) demo.start(); else demo.stop(); return true; }
   if (o.car) { if (!o.alone) return false; hint('Les voitures en 3D sont seulement sur ton PC.'); return true; }
