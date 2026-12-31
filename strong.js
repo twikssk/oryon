@@ -1,12 +1,14 @@
 // Les modèles gratuits et puissants proposés d'office : Google, Groq et OpenRouter. Le même fichier sert sur le PC et sur le téléphone.
 // Chaque service a sa clé, gratuite. Les trois parlent le même langage (chat/completions).
 const strong = (() => {
+  const OPEN = (typeof EDITION !== 'undefined' ? EDITION : typeof require === 'function' ? require('./edition.js') : {}).public; // Google réserve son offre gratuite à un usage personnel en Europe
   const VIA = {
     gemini: { name: 'Google', what: 'Gemini 4, le meilleur gratuit', url: 'https://generativelanguage.googleapis.com/v1beta/openai', key: /^(?:AIza[\w-]{30,60}|AQ\.[\w.-]{20,200})$/, test: '/models', site: 'https://aistudio.google.com/apikey' },
     openrouter: { name: 'OpenRouter', what: 'GLM 5.3, Gemma 4, Flint, et les payants', url: 'https://openrouter.ai/api/v1', key: /^sk-or-[\w-]{20,200}$/, test: '/key', site: 'https://openrouter.ai/keys' },
     groq: { name: 'Groq', what: 'GPT-OSS, très rapide', url: 'https://api.groq.com/openai/v1', key: /^gsk_[\w-]{20,200}$/, test: '/models', site: 'https://console.groq.com/keys' },
   };
-  const LIST = [
+  if (OPEN) delete VIA.gemini;
+  const EVERY = [
     { id: 'gemini/gemini-4-hydrogen', name: 'Gemini 4', about: 'Le plus fort, environ 20 par jour', eyes: true },
     { id: 'gemini/gemini-3.5-flash-lite', name: 'Gemini Flash-Lite', about: 'Rapide, jusqu’à 500 par jour', eyes: true },
     { id: 'z-ai/glm-5.3:free', name: 'GLM 5.3', about: 'Très fort, code compris' },
@@ -14,6 +16,7 @@ const strong = (() => {
     { id: 'google/gemma-4-31b-it:free', name: 'Gemma 4', about: 'Fiable, lit les images', eyes: true },
     { id: 'recursive/flint-v1.1:free', name: 'Flint 1.1', about: 'Pour le code, en secours' },
   ];
+  const LIST = EVERY.filter((m) => !OPEN || !m.id.startsWith('gemini/'));
   const via = (id) => /^(gemini|groq)\//.exec(id)?.[1] || 'openrouter', raw = (id) => id.replace(/^(?:gemini|groq)\//, ''), full = (id) => (via(id) === 'openrouter' ? 'openrouter/' + id : id), get = (id) => LIST.find((m) => m.id === id), has = (id) => !!get(id), bare = (id) => String(id || '').replace(/:free$/, ''), keyOf = (k) => Object.keys(VIA).find((v) => VIA[v].key.test(k)) || '';
   // Le corps de la demande, selon le service. Sur OpenRouter, un modèle gratuit saturé passe la main aux autres d'OpenRouter.
   function body(id, { pictured, code, fast, max = 8000 } = {}) {
@@ -35,19 +38,21 @@ const strong = (() => {
   // ---------- choix automatique ----------
   // 'code', 'dur' (réfléchir, rédiger, comparer, calculer…) ou 'simple' (bavardage, question courte). before : le message d'avant, pour « continue » ou « plus court ».
   const flat = (t) => String(t || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9+#]+/g, ' ').trim();
-  const CODE = /\b(?:codes?|coder|scripts?|fonctions?|bugs?|debug\w*|python|javascript|typescript|html|css|php|sql|regex|java|react|node|lua|c\+\+|c#|powershell|batch|bash|json|api|algorithmes?|programmer|compil\w+)\b/, NOTCODE = /\bcodes? (?:promo|postal|de la route|barres?|wifi|pin|secret|penal|civil|du travail|de reduction|cadeau)\b/g;
+  const CODE = /\b(?:codes?|coder|scripts?|fonctions?|bugs?|debug\w*|python|javascript|typescript|html|css|php|sql|regex|java|react|node|lua|c\+\+|c#|powershell|batch|bash|json|api|algorithmes?|programmer|compil\w+)\b/, NOTCODE = /\b(?:apprendre|apprends|appris|apprenne|sais|sait|savoir) (?:a )?(?:coder|programmer)\b|\bscripts? (?:de |d |pour )(?:une? |ma |mes |la )?(?:videos?|tiktok|youtube|pub|film|podcast|sketch|theatre)\b|\bcodes? (?:promo|postal|de la route|barres?|wifi|pin|secret|penal|civil|du travail|de reduction|cadeau)\b/g;
   const HARD = /\b(?:expliqu\w+|pourquoi|compar\w+|analys\w+|avantages?|inconvenients?|differences?|calcul\w*|resou\w+|exercices?|problemes?|demontr\w+|equations?|redig\w+|ecri[st]|ecrire|lettres?|mails?|dissertation|resum\w+|tradui\w+|traduction|organis\w+|planifi\w+|planning|programme|itineraire|conseil\w*|strateg\w+|idees?|meilleur\w*|choisir|vaut mieux|comment (?:faire|ca marche|fonctionne|on|je|se)|argument\w*|corrig\w+|reformul\w+|amelior\w+|detaill\w+|en detail|tableau|liste[rz]?|etapes?|fonctionne\w*|consequences?|causes?|prix|tarifs?|abonnement|loi|droits?|visa|budget)\b/, FOLLOW = /^(?:et |mais |non |ok |oui )*(?:continue|encore|plus (?:court|long|simple|de detail|detaille)|moins|refais|recommence|corrige|reformule|developpe|precise|en (?:anglais|francais|espagnol|allemand|italien)|la suite|donne (?:un|des) exemples?|pourquoi)\b/;
+  // « Corrige ton jeu », « ajoute une pause » : après du code, c'est encore du code.
+  const AGAIN = /\b(?:corrige|repare|ajoute|rajoute|enleve|retire|supprime|change|modifie|remplace|ameliore|refais|reecris|continue|termine|optimise|simplifie|mets|met|bug|bugs|bugue|plante|erreur|(?:marche|fonctionne|demarre) (?:pas|plus)|ton (?:code|script|jeu|programme)|(?:le|la) (?:code|page|jeu|script))\b/;
   // « Fais un jeu de voiture en 3D » : un programme à écrire, même sans le mot « code »
   const VERBE = '(?:fais|fait|faire|fasses?|cree|creer|crees|code|coder|codes|fabrique|fabriquer|developpe|developper|genere|generer|programme|programmer|construis|recree|invente)', ADJ = '(?:(?:petit|petite|mini|vrai|vraie|beau|belle|nouveau|nouvelle|super|gros|grand|simple) )*';
   const JEU = '(?:mini )?jeux?\\b(?! (?:de (?:mots?\\b|societe|role|plateau|cartes a imprimer|des\\b)|concours|d argent|a faire|entre (?:potes|amis)|pour (?:l anniversaire|la soiree)))|clicker|snake|tetris|pong|morpion|pac ?man|flappy(?: bird)?|casse briques?|puissance 4|sudoku|demineur|2048|space invaders?|minecraft|gta|mario|quiz|pendu|memory\\b';
   const LOGI = 'sites?(?: web| internet)?\\b|pages? (?:web|html|internet|d accueil)|appli(?:cation)?s?\\b(?! de (?:peinture|creme))|logiciel|programme(?! (?:de |d )?(?:sport|muscu\\w*|entrainement|revisions?|regime|repas|la semaine|la journee|cours|vacances|voyage))|bot\\b|extension|calculatrice|calculateur|convertisseur|chronometre|minuteur en|todo ?list\\w*|script(?! (?:de |d |pour )(?:une? |ma |mes |la )?(?:videos?|tiktok|youtube|pub|film|podcast|sketch|theatre))';
   const BUILD = new RegExp(`^(?!comment|pourquoi|quel).*\\b${VERBE}(?: (?:moi|nous))? (?:un|une|le|la|mon|ma|l)? ?${ADJ}(?:(?:${JEU}|${LOGI})|(?:scene|monde|labyrinthe|simulateur|course|circuit|parcours|animation)\\b.*\\b(?:3d|three ?js|web|html)\\b)|^(?:(?:ok|oryon|stp|et|bon) )*(?:je (?:veux|voudrais)|j aimerais|il me faut|j ai besoin d) ?(?:un|une) ${ADJ}(?:jeu (?!ps\\d|switch|xbox|video|pc\\b|steam)(?:de|en|ou|avec)\\b(?! (?:societe|cartes|role|mots?\\b))|site (?:web|internet|pour|qui)|script|bot |page web|appli qui|programme qui)`);
-  function kind(text, { code, before, spoken } = {}) {
-    if (code) return 'code'; const n = flat(text), words = n.split(' ').length; if (before && words <= 7 && FOLLOW.test(n)) return kind(before); if (/```/.test(text) || BUILD.test(n) || CODE.test(n.replace(NOTCODE, ' '))) return 'code';
+  function kind(text, { code, before, spoken, last } = {}) {
+    if (code || (/```/.test(last || '') && AGAIN.test(flat(text)))) return 'code'; const n = flat(text), words = n.split(' ').length; if (before && words <= 7 && FOLLOW.test(n)) return kind(before); if (/```/.test(text) || BUILD.test(n) || CODE.test(n.replace(NOTCODE, ' '))) return 'code';
     if (n.length > (spoken ? 200 : 160)) return 'dur'; return HARD.test(n) && words > (spoken ? 5 : 2) ? 'dur' : 'simple';
   }
   // Les modèles à essayer, du meilleur au moins bon. ok : ceux dont on a la clé et qui sont encore gratuits.
-  const ORDER = { code: [0, 2, 5, 3, 4, 1], dur: [0, 2, 3, 4, 1, 5], image: [0, 1, 4], simple: [1, 4, 3, 2] }, line = (k, ok = has) => ORDER[k].map((i) => LIST[i].id).filter((id) => ok(id) && awake(id));
+  const ORDER = { code: [0, 2, 5, 3, 4, 1], dur: [0, 2, 3, 4, 1, 5], image: [0, 1, 4], simple: [1, 4, 3, 2] }, line = (k, ok = has) => ORDER[k].map((i) => EVERY[i].id).filter((id) => has(id) && ok(id) && awake(id));
   return { VIA, LIST, kind, line, has, get, via, raw, full, keyOf, body, fit, real, trouble, tire, wake };
 })();
 if (typeof module !== 'undefined') module.exports = strong;
