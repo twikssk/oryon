@@ -1,7 +1,7 @@
 // La colonne d'icônes : on garde celles qui servent le plus, les autres sont rangées dans « Plus », avec leur nom.
 // Le choix ne change qu'à l'ouverture de l'appli, pour que rien ne bouge sous le doigt.
 globalThis.rail = (() => {
-  const nav = document.getElementById('top'), PC = /Electron/.test(navigator.userAgent); if (!nav) return null; const CHOIX = (PC ? ['goCode', 'goImages', 'goProd', 'goRando', 'goModels', 'goProjects'] : ['goCode', 'goImages', 'goRando', 'goProd', 'goModels', 'goProjects']).filter((id) => document.getElementById(id) && (PC || id !== 'goModels')), GARDE = PC ? 4 : 3; // sur téléphone, la puce des modèles reste : c'est là qu'on met sa clé
+  const nav = document.getElementById('top'), PC = /Electron/.test(navigator.userAgent); if (!nav) return null; const CHOIX = (PC ? ['goCode', 'goImages', 'goProd', 'goRando', 'goModels', 'goVoyage', 'goProjects'] : ['goCode', 'goImages', 'goRando', 'goProd', 'goModels', 'goVoyage', 'goProjects']).filter((id) => document.getElementById(id) && (PC || id !== 'goModels')), GARDE = PC ? 4 : 3; // sur téléphone, la puce des modèles reste : c'est là qu'on met sa clé
   if (CHOIX.length <= GARDE) return null;
   let vu = {}; try { vu = JSON.parse(localStorage.railVu || '{}') || {}; } catch { /* rien encore */ } const compte = (id) => { vu[id] = (vu[id] || 0) + 1; if (vu[id] > 400) for (const k in vu) vu[k] = Math.round(vu[k] / 2); try { localStorage.railVu = JSON.stringify(vu); } catch { /* sans importance */ } };
   const assez = Object.values(vu).reduce((a, b) => a + b, 0) >= 12, tri = assez ? [...CHOIX].sort((a, b) => (vu[b] || 0) - (vu[a] || 0) || CHOIX.indexOf(a) - CHOIX.indexOf(b)) : CHOIX, range = CHOIX.filter((id) => !tri.slice(0, GARDE).includes(id));
